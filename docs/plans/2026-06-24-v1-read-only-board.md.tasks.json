@@ -1,0 +1,82 @@
+{
+  "planPath": "docs/plans/2026-06-24-v1-read-only-board.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "Task 0: Scaffold workspaces + dev loop",
+      "status": "pending",
+      "description": "Running skeleton: npm run dev boots Express(:4317)+Vite(:4316); /api/health->{ok:true}; Vitest both workspaces.\n\n```json:metadata\n{\"files\":[\"package.json\",\"server/package.json\",\"server/src/server.ts\",\"web/package.json\",\"web/vite.config.ts\",\"web/src/App.tsx\"],\"verifyCommand\":\"cd server && npx vitest run\",\"acceptanceCriteria\":[\"npm run dev boots both\",\"/api/health ok\",\"npm test both workspaces\"]}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "Task 1: Domain types + watched-repo config",
+      "status": "pending",
+      "blockedBy": [0],
+      "description": "Shared types (Stage, WorkItem, SessionRef, AttentionFlag, raw records) + config.repos default MMGIS w/ draftsDir.\n\n```json:metadata\n{\"files\":[\"server/src/types.ts\",\"server/src/config.ts\",\"server/test/config.test.ts\"],\"verifyCommand\":\"cd server && npx vitest run test/config.test.ts\",\"acceptanceCriteria\":[\"types compile\",\"config defaults MMGIS\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 2: GitHub collector (PRs + issues)",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "parseGhStatus (mine vs needsReview, rollup->ChecksState, urls) + parseGhIssues + exec.run wrapper + live fetchers.\n\n```json:metadata\n{\"files\":[\"server/src/collectors/github.ts\",\"server/src/exec.ts\",\"server/test/github.test.ts\"],\"verifyCommand\":\"cd server && npx vitest run test/github.test.ts\",\"acceptanceCriteria\":[\"mine/needsReview split\",\"FAILURE->failing\",\"urls built\"]}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Task 3: Git worktree collector",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "parseWorktrees(porcelain)->WorktreeInfo[] (short branch, detached handling) + fetchWorktrees.\n\n```json:metadata\n{\"files\":[\"server/src/collectors/git.ts\",\"server/test/git.test.ts\"],\"verifyCommand\":\"cd server && npx vitest run test/git.test.ts\",\"acceptanceCriteria\":[\"porcelain parsed\",\"refs/heads stripped\",\"detached handled\"]}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Task 4: Deployments collector (list.sh)",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "parseDeployments(table)->DeploymentInfo[]; header skip, DB?/SERVER map, port '-'->null, url=localhost:port+1 + fetchDeployments.\n\n```json:metadata\n{\"files\":[\"server/src/collectors/deployments.ts\",\"server/test/deployments.test.ts\"],\"verifyCommand\":\"cd server && npx vitest run test/deployments.test.ts\",\"acceptanceCriteria\":[\"header skipped\",\"port+1 url\",\"missing->null\"]}\n```"
+    },
+    {
+      "id": 5,
+      "subject": "Task 5: Agents collector (live + resumable)",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "parseAgents(json)->running SessionRef[]; encodeCwd; listResumableSessions from ~/.claude/projects/<enc>/*.jsonl (label+mtime, exclude live); fetchAgents.\n\n```json:metadata\n{\"files\":[\"server/src/collectors/agents.ts\",\"server/test/agents.test.ts\"],\"verifyCommand\":\"cd server && npx vitest run test/agents.test.ts\",\"acceptanceCriteria\":[\"running+cwd\",\"encodeCwd dashes\",\"resumable excludes live\"]}\n```"
+    },
+    {
+      "id": 6,
+      "subject": "Task 6: Drafts collector (front matter)",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "readDrafts(dir): parse issue .md front matter (stage/issue), title from # heading, default drafting, ignore STATUS.md.\n\n```json:metadata\n{\"files\":[\"server/src/collectors/drafts.ts\",\"server/test/drafts.test.ts\"],\"verifyCommand\":\"cd server && npx vitest run test/drafts.test.ts\",\"acceptanceCriteria\":[\"fm stage+issue\",\"no fm->drafting\",\"STATUS.md ignored\"]}\n```"
+    },
+    {
+      "id": 7,
+      "subject": "Task 7: Correlator (stage + attention)",
+      "status": "pending",
+      "blockedBy": [2, 3, 4, 5, 6],
+      "description": "buildWorkItems(raw): join PR/worktree/deploy/session/draft; deriveStage(furthest)+badges(concurrent)+deriveAttention.\n\n```json:metadata\n{\"files\":[\"server/src/correlate.ts\",\"server/test/correlate.test.ts\"],\"verifyCommand\":\"cd server && npx vitest run test/correlate.test.ts\",\"acceptanceCriteria\":[\"joins sources\",\"furthest stage+badges\",\"attention flags\"]}\n```"
+    },
+    {
+      "id": 8,
+      "subject": "Task 8: State orchestrator + /api/state",
+      "status": "pending",
+      "blockedBy": [7],
+      "description": "collectState(deps) injectable + fault-tolerant; liveDeps across config.repos; cache+startPolling; GET /api/state.\n\n```json:metadata\n{\"files\":[\"server/src/state.ts\",\"server/src/server.ts\",\"server/test/state.test.ts\"],\"verifyCommand\":\"cd server && npx vitest run test/state.test.ts\",\"acceptanceCriteria\":[\"fakes correlate\",\"throwing->[] not 500\",\"/api/state serves cache\"]}\n```"
+    },
+    {
+      "id": 9,
+      "subject": "Task 9: SPA board + cards + attention lane",
+      "status": "pending",
+      "blockedBy": [8],
+      "description": "React SPA polls /api/state 8s; header counts; AttentionLane; Board by stage; Card(title,badges,links,running dot); color CSS; Card jsdom test.\n\n```json:metadata\n{\"files\":[\"web/src/App.tsx\",\"web/src/components/Board.tsx\",\"web/src/components/Card.tsx\",\"web/src/components/AttentionLane.tsx\",\"web/src/api.ts\",\"web/src/styles.css\"],\"verifyCommand\":\"npx vitest run -w web\",\"acceptanceCriteria\":[\"polls state\",\"columns by stage\",\"attention lane\",\"deploy link only if serverUp\",\"counts\"]}\n```"
+    },
+    {
+      "id": 10,
+      "subject": "Task 10: Runbook + end-to-end verification",
+      "status": "pending",
+      "blockedBy": [9],
+      "description": "docs/RUNBOOK.md (prereqs, npm run dev, URLs) + README run section; manual E2E vs real env.\n\n```json:metadata\n{\"files\":[\"README.md\",\"docs/RUNBOOK.md\"],\"verifyCommand\":\"curl -s localhost:4317/api/state\",\"acceptanceCriteria\":[\"runbook complete\",\"E2E real PRs+deploy link+agent dot\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-06-24"
+}
