@@ -50,7 +50,7 @@ function bucketFor(p: string, worktreeDirs: string[]): { wt: boolean; key: strin
 interface ScanResult { ownerDir: string | null; label?: string }
 const scanCache = new Map<string, { stamp: string; result: ScanResult }>()
 
-export function scanTranscript(file: string, launchDir: string, worktreeDirs: string[]): ScanResult {
+export function scanTranscript(file: string, worktreeDirs: string[]): ScanResult {
   let stamp = ''
   try { const s = statSync(file); stamp = `${s.mtimeMs}:${s.size}` } catch { return { ownerDir: null } }
   const cached = scanCache.get(file)
@@ -83,11 +83,13 @@ export function scanTranscript(file: string, launchDir: string, worktreeDirs: st
     }
   } catch { /* unreadable transcript */ }
 
-  let ownerDir: string | null
-  if (counts.size === 0) {
-    // no file ops we can see → fall back to the launch dir if it's a worktree
-    ownerDir = worktreeDirs.includes(launchDir) ? launchDir : null
-  } else {
+  // A session belongs to a worktree only if it actually operated on that
+  // worktree's files. No file ops anywhere we track → not attributable (this is
+  // a pure-conversation session — "how big is a hippo skull?" — that merely ran
+  // in the main checkout; we deliberately do NOT fall back to the launch dir, or
+  // every ad-hoc chat would pile onto `development`).
+  let ownerDir: string | null = null
+  if (counts.size > 0) {
     const [topKey, top] = [...counts.entries()].sort((a, b) => b[1].n - a[1].n)[0]
     ownerDir = top.wt ? topKey : null   // dominated by a non-MMGIS repo → not ours
   }
@@ -107,7 +109,7 @@ export function collectSessions(worktreeDirs: string[], liveIds: Set<string>): S
     for (const f of readdirSync(projDir)) {
       if (!f.endsWith('.jsonl')) continue
       const full = path.join(projDir, f)
-      const { ownerDir, label } = scanTranscript(full, launchDir, worktreeDirs)
+      const { ownerDir, label } = scanTranscript(full, worktreeDirs)
       if (!ownerDir) continue   // unattributable / dominated by another repo
       const sessionId = f.replace(/\.jsonl$/, '')
       out.push({

@@ -40,7 +40,7 @@ describe('scanTranscript — label + file-based attribution', () => {
       { type: 'user', message: { content: '<command-name>/login</command-name>' } },
       { type: 'user', message: { content: 'how big is a large hippo skull?' } },
     ])
-    expect(scanTranscript(f, WT[0], WT).label).toBe('how big is a large hippo skull?')
+    expect(scanTranscript(f, WT).label).toBe('how big is a large hippo skull?')
   })
 
   it('attributes a session launched in the main checkout to the worktree it actually edits', () => {
@@ -51,7 +51,7 @@ describe('scanTranscript — label + file-based attribution', () => {
       edit('/Users/cdavis/github/MMGIS/AGENTS.md'),
     ])
     // launched from the main checkout, but card-plugin files dominate
-    expect(scanTranscript(f, '/Users/cdavis/github/MMGIS', WT).ownerDir)
+    expect(scanTranscript(f, WT).ownerDir)
       .toBe('/Users/cdavis/github/MMGIS-card-plugin')
   })
 
@@ -62,12 +62,13 @@ describe('scanTranscript — label + file-based attribution', () => {
       edit('/Users/cdavis/github/flightdeck/web/src/y.tsx'),
       edit('/Users/cdavis/github/MMGIS/AGENTS.md'),
     ])
-    expect(scanTranscript(f, '/Users/cdavis/github/MMGIS', WT).ownerDir).toBeNull()
+    expect(scanTranscript(f, WT).ownerDir).toBeNull()
   })
 
-  it('falls back to the launch worktree when there are no file operations', () => {
-    const f = write([{ type: 'user', message: { content: 'just a question' } }])
-    expect(scanTranscript(f, '/Users/cdavis/github/MMGIS', WT).ownerDir)
-      .toBe('/Users/cdavis/github/MMGIS')
+  it('is unattributable (null) when the session touched no tracked files (pure chat)', () => {
+    const f = write([{ type: 'user', message: { content: 'how big is a large hippo skull?' } }])
+    // deliberately NOT attributed to the launch worktree — otherwise every ad-hoc
+    // chat run in the main checkout would pile onto `development`.
+    expect(scanTranscript(f, WT).ownerDir).toBeNull()
   })
 })
