@@ -52,6 +52,15 @@ Only **my open** issues.
 
 All three `fetch*` return `[]` when `run` reports `!ok`.
 
+### Native issue↔PR / branch↔issue links (GraphQL)
+
+Two extra GraphQL reads via `gh api graphql` enrich the joins (both authoritative GitHub state, not body text):
+
+- `fetchClosingRefs(repoDir, repo)` → `Map<prNumber, issueNumbers[]>` from each open PR's `closingIssuesReferences(userLinkedOnly:false)`. Merged into `PrInfo.linkedIssues` (unioned with the body-keyword parse). `fetchPrs` runs this alongside `gh pr status`.
+- `fetchLinkedBranches(repoDir, repo)` → `branchIssues: Record<branch, IssueInfo>` from each open issue's `linkedBranches` (the link `gh issue develop` creates). `ref: null` nodes (deleted branches) are skipped.
+
+Neither can be **written** via API (no mutation to link an existing PR/branch — see [`limitations.md`](limitations.md)); they are read-only signals the correlator joins on.
+
 ## git (`collectors/git.ts`)
 
 ### Worktrees — `fetchWorktrees` → `parseWorktrees`

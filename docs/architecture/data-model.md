@@ -143,6 +143,7 @@ interface RawState {
   mergedBranches: string[]   // branches merged into a repo's default branch (= done)
   allPrs: PrInfo[]           // PRs in any state, for linking merged/closed work by branch
   defaultBranches: string[]  // each repo's trunk (development/main) — not feature work
+  branchIssues: Record<string, IssueInfo>  // branch → issue it's linked to (gh issue develop)
 }
 ```
 
@@ -150,6 +151,7 @@ interface RawState {
 - `allPrs` — light PRs in **any** state, used only to attach merged/closed links by branch.
 - `mergedBranches` — local branches that are ancestors of the default branch (locally-detectable merges).
 - `defaultBranches` — each repo's trunk; the checkout on this branch is treated as integration, not feature work.
+- `branchIssues` — branch name → the issue it's natively linked to (`gh issue develop` / `issue.linkedBranches`); joins a worktree to its issue before any PR.
 
 ## Snapshot
 

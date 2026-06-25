@@ -15,6 +15,11 @@ The issue then collapses onto the PR's card (both links, PR column) instead of r
 - Linking is open-PR→issue only. A merged PR's issue is already closed (not fetched), so no collapse is needed there.
 - `git`/title-based heuristics are deliberately not used — only explicit native links or the explicit keyword — to avoid wrongly merging unrelated work.
 
+There is also a **branch↔issue** join (`branchIssues` from `issue.linkedBranches`, created by `gh issue develop`) — the most robust, since it predates any PR and is per-branch (stacked-proof). Same caveat: it can only be *created* (no API to link an existing branch), so it benefits new work, not retrofitted branches.
+
+### A brand-new branch with no commits shows as `merged`
+`mergedBranches` comes from `git branch --merged <default>`, which returns any branch whose tip is an ancestor of the default branch — **including a freshly-created branch that has no commits yet** (its tip *is* the default-branch HEAD). So a just-created worktree (e.g. via `gh issue develop`) briefly shows stage `merged`/"done" until its first commit diverges from the trunk. Verified live during the branch-link test. Low impact in practice (the first commit fixes it), but misleading at the very start of work. A cleaner rule would trust PR `MERGED` state for merged-detection and drop the local `git branch --merged` heuristic (which mostly only adds this false positive, since squash-merges aren't ancestors anyway and are already caught by PR state).
+
 ### Draft→issue title fallback can mis-collapse
 The draft dedup falls back to a **normalized exact-title match** when there's no front-matter `issue:`. Two unrelated drafts/issues that happen to share a normalized title would collapse incorrectly, and a draft whose title was lightly edited after posting would *fail* to collapse (showing both a `drafting`/`posted` draft card and the issue card). The front-matter path is reliable; the title fallback is best-effort.
 

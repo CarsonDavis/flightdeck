@@ -50,14 +50,20 @@ const linked = (d.issueNumber ? issueByNum.get(d.issueNumber) : undefined)
 
 If linked, the draft is **skipped** (represented by the posted-issue card). Only unlinked drafts become their own `draft-<file>` items, stashing the draft's stage/body on temporary `_draftStage`/`_draftBody` fields for the derivation pass.
 
+## Joining a branch to its issue (`gh issue develop`)
+
+A branch created with `gh issue develop <issue> --name <branch>` is natively linked to that issue (the issue's "Development" panel), readable via GraphQL `issue.linkedBranches`. `fetchLinkedBranches` returns `branchIssues: Record<branch, IssueInfo>`. In the worktree loop, a worktree whose branch is in `branchIssues` gets that `IssueInfo` attached to its item directly. This is the most robust join: it exists **before any PR** and is **stacked-proof** (each branch → its own issue). It can't be retrofitted onto existing branches (no API to link an existing branch — see [`limitations.md`](limitations.md)).
+
 ## Collapsing an issue onto its closing PR
 
-An open PR carries `linkedIssues: number[]`, parsed from `Closes/Fixes/Resolves #N` in its body (`parseClosingIssues`). Before creating standalone issue items, a `prByLinkedIssue` map (issue number → the PR's work item) is built from those. Then for each fetched issue:
+An open PR carries `linkedIssues: number[]`, from **two unioned sources**: GitHub's native `closingIssuesReferences` (read via GraphQL `fetchClosingRefs`) and a `Closes/Fixes/Resolves #N` parse of the PR body (`parseClosingIssues`, the fallback for stacked PRs whose non-default base makes GitHub ignore the keyword).
 
-- if a PR closes it → the issue is **attached to that PR's item** (`prItem.issue = issue`); no separate card is made.
+A `claimedBy` map (issue number → work item) is then built from both link types — PR `linkedIssues` **and** worktree linked-branch issues (above). For each fetched issue:
+
+- if some item claims it → the issue is **attached to that item** (no separate card).
 - otherwise → it becomes its own `issue-<number>` item.
 
-Net effect: an issue with an open PR renders as **one card in the PR column**, showing both the issue and PR links, with a `posted` badge alongside `pr_out`. The body-keyword is the only signal used (no native `closingIssuesReferences`, no title inference) — see [`limitations.md`](limitations.md).
+Net effect: an issue with an open PR (or a linked branch) renders as **one card**, showing both the issue and PR links, with a `posted` badge alongside `pr_out`/`in_progress`. Title/`git` inference is deliberately not used — only explicit native links or the explicit keyword — see [`limitations.md`](limitations.md).
 
 ## Linking merged / closed PRs by branch
 
