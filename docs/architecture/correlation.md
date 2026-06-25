@@ -50,7 +50,14 @@ const linked = (d.issueNumber ? issueByNum.get(d.issueNumber) : undefined)
 
 If linked, the draft is **skipped** (represented by the posted-issue card). Only unlinked drafts become their own `draft-<file>` items, stashing the draft's stage/body on temporary `_draftStage`/`_draftBody` fields for the derivation pass.
 
-> This is the only issue↔draft link that exists. There is **no** issue↔PR linking — see [`limitations.md`](limitations.md).
+## Collapsing an issue onto its closing PR
+
+An open PR carries `linkedIssues: number[]`, parsed from `Closes/Fixes/Resolves #N` in its body (`parseClosingIssues`). Before creating standalone issue items, a `prByLinkedIssue` map (issue number → the PR's work item) is built from those. Then for each fetched issue:
+
+- if a PR closes it → the issue is **attached to that PR's item** (`prItem.issue = issue`); no separate card is made.
+- otherwise → it becomes its own `issue-<number>` item.
+
+Net effect: an issue with an open PR renders as **one card in the PR column**, showing both the issue and PR links, with a `posted` badge alongside `pr_out`. The body-keyword is the only signal used (no native `closingIssuesReferences`, no title inference) — see [`limitations.md`](limitations.md).
 
 ## Linking merged / closed PRs by branch
 

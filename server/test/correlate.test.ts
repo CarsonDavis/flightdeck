@@ -5,7 +5,7 @@ import type { RawState } from '../src/types.js'
 const raw: RawState = {
   prs: [{ number: 150, title: 'jsdom', headRefName: 'tests-jsdom',
     isDraft: false, reviewDecision: 'CHANGES_REQUESTED', checks: 'failing',
-    url: 'https://github.com/x/y/pull/150', mine: true, reviewRequestedFromMe: false, state: 'OPEN' }],
+    url: 'https://github.com/x/y/pull/150', mine: true, reviewRequestedFromMe: false, state: 'OPEN', linkedIssues: [] }],
   issues: [{ number: 148, title: 'jsdom env', url: 'https://github.com/x/y/issues/148' }],
   worktrees: [{ dir: '/Users/cdavis/github/MMGIS-tests-jsdom', branch: 'tests-jsdom' }],
   deployments: [{ dir: 'MMGIS-tests-jsdom', branch: 'tests-jsdom', port: 9000,
@@ -69,6 +69,25 @@ describe('buildWorkItems — draft ↔ issue dedup', () => {
   })
 })
 
+describe('buildWorkItems — issue ↔ PR collapse', () => {
+  it('collapses an issue into the PR that closes it (one card, both links, PR column)', () => {
+    const items = buildWorkItems({
+      worktrees: [{ dir: '/Users/cdavis/github/MMGIS-x', branch: 'feat/x' }],
+      prs: [{ number: 200, title: 'Feature X', headRefName: 'feat/x', isDraft: false,
+        reviewDecision: '', checks: 'none', url: 'https://github.com/x/y/pull/200',
+        mine: true, reviewRequestedFromMe: false, state: 'OPEN', linkedIssues: [42] }],
+      issues: [{ number: 42, title: 'Do feature X', url: 'https://github.com/x/y/issues/42' }],
+      deployments: [], sessions: [], drafts: [], mergedBranches: [], allPrs: [], defaultBranches: [],
+    })
+    // exactly one card, not two (no standalone issue-42 item)
+    expect(items.find(i => i.id === 'issue-42')).toBeUndefined()
+    const it0 = items.find(i => i.pr?.number === 200)!
+    expect(it0.issue?.number).toBe(42)        // both links present on the one card
+    expect(it0.stage).toBe('pr_out')          // lives in the PR column
+    expect(it0.badges).toEqual(expect.arrayContaining(['posted', 'in_progress', 'pr_out']))
+  })
+})
+
 describe('buildWorkItems — merged / stale worktrees', () => {
   it('marks a merged branch as merged (not in_progress) and treats a down deployment as not deployed', () => {
     const items = buildWorkItems({
@@ -82,7 +101,7 @@ describe('buildWorkItems — merged / stale worktrees', () => {
       allPrs: [{ number: 129, title: 'Lean 1/13', headRefName: 'lean/pr-01-foundation',
         isDraft: false, reviewDecision: '', checks: 'none',
         url: 'https://github.com/x/y/pull/129', mine: false, reviewRequestedFromMe: false,
-        state: 'MERGED' }],
+        state: 'MERGED', linkedIssues: [] }],
     })
     const it0 = items.find(i => i.worktree?.branch === 'lean/pr-01-foundation')!
     expect(it0.stage).toBe('merged')
@@ -102,7 +121,7 @@ describe('buildWorkItems — merged / stale worktrees', () => {
       allPrs: [{ number: 117, title: 'Issue skill', headRefName: 'feature/issue-skill',
         isDraft: false, reviewDecision: '', checks: 'none',
         url: 'https://github.com/x/y/pull/117', mine: false, reviewRequestedFromMe: false,
-        state: 'MERGED' }],
+        state: 'MERGED', linkedIssues: [] }],
     })
     const it0 = items.find(i => i.worktree?.branch === 'feature/issue-skill')!
     expect(it0.stage).toBe('merged')

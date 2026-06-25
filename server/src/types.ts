@@ -20,6 +20,7 @@ export interface PrInfo {
   reviewRequestedFromMe: boolean
   state: 'OPEN' | 'MERGED' | 'CLOSED'
   body?: string
+  linkedIssues: number[]     // issues this PR closes (from "Closes #N" in the body)
 }
 export interface IssueInfo { number: number; url: string; title: string; body?: string }
 export interface WorktreeInfo { dir: string; branch: string }

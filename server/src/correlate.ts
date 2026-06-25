@@ -74,11 +74,19 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     const w = itemByDir.get(s.ownerDir)
     if (w) w.sessions.push(s)
   }
-  // Posted GitHub issues → one item per issue.
+  // An open PR that closes an issue ("Closes #N" in its body) IS that issue's
+  // work — attach the issue to the PR's item so the card shows both links, rather
+  // than rendering a separate `posted` issue card. (Open PRs are on items by now.)
+  const prByLinkedIssue = new Map<number, WorkItem>()
+  for (const w of byBranch.values()) {
+    if (!w.pr) continue
+    for (const n of w.pr.linkedIssues) if (!prByLinkedIssue.has(n)) prByLinkedIssue.set(n, w)
+  }
+  // Posted GitHub issues → attach to the closing PR's item, else one item per issue.
   for (const issue of raw.issues) {
-    const w = ensure(`issue-${issue.number}`)
-    w.issue = issue
-    w.title = issue.title
+    const prItem = prByLinkedIssue.get(issue.number)
+    if (prItem) { if (!prItem.issue) prItem.issue = issue }   // collapse onto the PR card
+    else { const w = ensure(`issue-${issue.number}`); w.issue = issue; w.title = issue.title }
   }
   // Drafts: a draft that maps to a posted issue is the SAME work as that issue —
   // collapse it into the posted card instead of duplicating. Link by front-matter

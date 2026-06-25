@@ -1,6 +1,19 @@
 import { run } from '../exec.js'
 import type { PrInfo, IssueInfo, ChecksState } from '../types.js'
 
+// Parse closing keywords from a PR body — "Closes #12", "fixes #3", "resolved #9".
+// This is the link the dashboard collapses issue↔PR cards on; it works for
+// stacked PRs too (GitHub's native closingIssuesReferences only registers when a
+// PR targets the default branch). Agents are told to include it (see AGENTS.md).
+export function parseClosingIssues(body?: string): number[] {
+  if (!body) return []
+  const out = new Set<number>()
+  const re = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi
+  let m: RegExpExecArray | null
+  while ((m = re.exec(body))) out.add(Number(m[1]))
+  return [...out]
+}
+
 function rollupToChecks(rollup: any[]): ChecksState {
   if (!Array.isArray(rollup) || rollup.length === 0) return 'none'
   const states = rollup.map(c => (c.state ?? c.conclusion ?? '').toUpperCase())
@@ -20,6 +33,7 @@ function mapPr(raw: any, repo: string, mine: boolean, reviewReq: boolean): PrInf
     // trust its real state instead of assuming OPEN.
     state: (raw.state ?? 'OPEN') as PrInfo['state'],
     body: raw.body ?? undefined,
+    linkedIssues: parseClosingIssues(raw.body),
   }
 }
 
@@ -33,6 +47,7 @@ export function parseAllPrs(json: string, repo: string): PrInfo[] {
     mine: false, reviewRequestedFromMe: false,
     state: (r.state ?? 'OPEN') as PrInfo['state'],
     body: r.body ?? undefined,
+    linkedIssues: parseClosingIssues(r.body),
   }))
 }
 

@@ -28,6 +28,7 @@ gh pr status --json number,title,headRefName,isDraft,reviewDecision,statusCheckR
 
 - `createdBy[]` → `mine: true`, `reviewRequestedFromMe: false` (PRs I authored).
 - `needsReview[]` → `mine: false`, `reviewRequestedFromMe: true` (PRs wanting my review).
+- `linkedIssues` ← `parseClosingIssues(body)`: issue numbers from `Closes/Fixes/Resolves #N` (case-insensitive). Drives the issue↔PR collapse in `correlate.ts`. Body-keyword only — GitHub's native `closingIssuesReferences` is not read.
 
 `mapPr` builds each `PrInfo`. `state` is trusted from `gh` (`raw.state ?? 'OPEN'`) — a just-merged/closed PR for the current branch can surface here, so it isn't blindly assumed OPEN.
 

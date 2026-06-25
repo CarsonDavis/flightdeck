@@ -49,6 +49,7 @@ A pull request. Two flavors are produced (see [`collectors.md`](collectors.md)):
 | `reviewRequestedFromMe` | True if from the `needsReview` list (someone wants my review). Always `false` in light records. |
 | `state` | `'OPEN' \| 'MERGED' \| 'CLOSED'`. Trusted from `gh` rather than assumed OPEN — a just-merged PR for the current branch can surface here. |
 | `body?` | PR description markdown (shown in the modal). |
+| `linkedIssues` | Issue numbers parsed from `Closes/Fixes/Resolves #N` in the body; used to collapse the issue onto this PR's card. `[]` when none. |
 
 ## IssueInfo
 

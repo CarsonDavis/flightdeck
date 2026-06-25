@@ -4,8 +4,11 @@ A candid inventory for a reviewer trying to find bugs. Items are grouped by how 
 
 ## Genuine bugs / correctness risks
 
-### Issue ↔ PR / issue ↔ worktree never join
-An issue becomes its own item keyed `issue-<number>`; a worktree/PR for the same work keys by **branch**. There is **no signal** that links them, so a single piece of work that has *both* a posted issue *and* an open PR shows as **two cards**: one stuck at `posted` (the issue) and one at `pr_out`/`review_activity` (the PR/worktree). The only issue-linking that exists is draft→issue (front-matter `issue: N` or title match). `ROADMAP.md` lists issue↔PR linking as a future item and notes there's "no reliable signal today" (would need `Closes #N` parsing). This is a known, intended gap — but it means the board can double-count active work.
+### Issue ↔ PR linking is body-keyword only (no native / no inference)
+An open PR is now joined to the issue it closes by parsing **`Closes/Fixes/Resolves #N`** from the PR body (`parseClosingIssues` in `github.ts`); the issue collapses onto the PR's card (both links, PR column) instead of rendering a second `posted` card. Residual gaps:
+- A PR that closes an issue but **doesn't say so in its body** still shows two cards. GitHub's native link (`closingIssuesReferences`, set via the "Development" sidebar) is **not** read — only the body keyword is. Agents are instructed to include `Closes #N` (see MMGIS `AGENTS.md`); pre-existing PRs need a one-off body edit.
+- Linking is open-PR→issue only. A merged PR's issue is already closed (not fetched), so no collapse is needed there.
+- `git`/title-based heuristics are deliberately not used — only the explicit keyword, to avoid wrongly merging unrelated work.
 
 ### Draft→issue title fallback can mis-collapse
 The draft dedup falls back to a **normalized exact-title match** when there's no front-matter `issue:`. Two unrelated drafts/issues that happen to share a normalized title would collapse incorrectly, and a draft whose title was lightly edited after posting would *fail* to collapse (showing both a `drafting`/`posted` draft card and the issue card). The front-matter path is reliable; the title fallback is best-effort.

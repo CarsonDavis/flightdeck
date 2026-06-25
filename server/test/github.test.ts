@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { parseGhStatus, parseGhIssues, parseAllPrs } from '../src/collectors/github.js'
+import { parseGhStatus, parseGhIssues, parseAllPrs, parseClosingIssues } from '../src/collectors/github.js'
 
 const status = readFileSync(new URL('./fixtures/gh-status.json', import.meta.url), 'utf8')
 
@@ -21,6 +21,18 @@ describe('parseGhStatus', () => {
   })
   it('marks status PRs as OPEN', () => {
     expect(prs.every(p => p.state === 'OPEN')).toBe(true)
+  })
+})
+
+describe('parseClosingIssues', () => {
+  it('extracts issue numbers from closing keywords (case-insensitive, several forms)', () => {
+    expect(parseClosingIssues('Closes #148')).toEqual([148])
+    expect(parseClosingIssues('fixes #3 and resolved #9')).toEqual([3, 9])
+    expect(parseClosingIssues('Closes #152\n\nmore text')).toEqual([152])
+  })
+  it('returns [] when there is no closing reference or no body', () => {
+    expect(parseClosingIssues('mentions #5 but does not close it')).toEqual([])
+    expect(parseClosingIssues(undefined)).toEqual([])
   })
 })
 
