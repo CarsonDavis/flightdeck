@@ -36,8 +36,17 @@ function deriveAttention(pr?: PrInfo): AttentionFlag[] {
   return a
 }
 
+// Issue number from the repo's documented branch convention `feature/NNN-slug`
+// (AGENTS.md). Structured, not fuzzy — and only used when issue NNN actually
+// exists. Won't match `lean/pr-01-...` (prefix isn't a number).
+export function issueNumFromBranch(branch: string): number | undefined {
+  const m = branch.match(/^(?:feature|feat|fix|hotfix)\/(\d+)-/)
+  return m ? Number(m[1]) : undefined
+}
+
 export function buildWorkItems(raw: RawState): WorkItem[] {
   const byBranch = new Map<string, WorkItem>()
+  const issueByNum = new Map(raw.issues.map(i => [i.number, i]))
   const ensure = (key: string): WorkItem => {
     let w = byBranch.get(key)
     if (!w) { w = { id: key, title: key, stage: 'drafting', badges: [], attention: [], sessions: [] }; byBranch.set(key, w) }
@@ -55,9 +64,10 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     w.worktree = wt
     w.title = wt.branch
     itemByDir.set(wt.dir, w)
-    // a branch linked to an issue via `gh issue develop` resolves that issue
-    // directly — the most robust join (works before any PR, survives stacking).
-    const linked = raw.branchIssues[wt.branch]
+    // Resolve the worktree's issue: the native `gh issue develop` link first,
+    // else the documented `feature/NNN-slug` branch convention (only when issue
+    // NNN actually exists). Either way it collapses the duplicate issue card.
+    const linked = raw.branchIssues[wt.branch] ?? issueByNum.get(issueNumFromBranch(wt.branch) ?? -1)
     if (linked) w.issue = linked
   }
   for (const pr of raw.prs) {
@@ -97,7 +107,6 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
   // `issue: N` (authoritative) and fall back to a normalized title match. Only
   // unposted drafts become their own drafting cards.
   const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
-  const issueByNum = new Map(raw.issues.map(i => [i.number, i]))
   const issueByTitle = new Map(raw.issues.map(i => [norm(i.title), i]))
   for (const d of raw.drafts) {
     const linked = (d.issueNumber ? issueByNum.get(d.issueNumber) : undefined)

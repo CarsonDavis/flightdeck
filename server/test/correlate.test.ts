@@ -105,6 +105,34 @@ describe('buildWorkItems — branch ↔ issue link (gh issue develop)', () => {
   })
 })
 
+describe('buildWorkItems — feature/NNN- branch convention join', () => {
+  it('collapses an issue onto a worktree whose branch encodes its number', () => {
+    const items = buildWorkItems({
+      prs: [], allPrs: [], deployments: [], sessions: [], drafts: [],
+      mergedBranches: [], defaultBranches: [], branchIssues: {},
+      worktrees: [{ dir: '/Users/cdavis/github/MMGIS-143', branch: 'feature/143-share-screenshot-api' }],
+      issues: [{ number: 143, title: 'Core: share-link API', url: 'https://github.com/x/y/issues/143' }],
+    })
+    expect(items.find(i => i.id === 'issue-143')).toBeUndefined()   // no duplicate
+    const it0 = items.find(i => i.worktree?.branch === 'feature/143-share-screenshot-api')!
+    expect(it0.issue?.number).toBe(143)
+  })
+  it('does NOT mis-parse lean/pr-01 as issue 1, and only links when the issue exists', () => {
+    const items = buildWorkItems({
+      prs: [], allPrs: [], deployments: [], sessions: [], drafts: [],
+      mergedBranches: [], defaultBranches: [], branchIssues: {},
+      worktrees: [
+        { dir: '/a', branch: 'lean/pr-01-foundation' },          // must not become issue 1
+        { dir: '/b', branch: 'feature/999-not-a-real-issue' },   // 999 not in issues → no link
+      ],
+      issues: [{ number: 1, title: 'unrelated', url: 'u' }],
+    })
+    expect(items.find(i => i.worktree?.branch === 'lean/pr-01-foundation')!.issue).toBeUndefined()
+    expect(items.find(i => i.worktree?.branch === 'feature/999-not-a-real-issue')!.issue).toBeUndefined()
+    expect(items.find(i => i.id === 'issue-1')).toBeTruthy()       // stays standalone
+  })
+})
+
 describe('buildWorkItems — merged / stale worktrees', () => {
   it('marks a merged branch as merged (not in_progress) and treats a down deployment as not deployed', () => {
     const items = buildWorkItems({

@@ -54,6 +54,8 @@ If linked, the draft is **skipped** (represented by the posted-issue card). Only
 
 A branch created with `gh issue develop <issue> --name <branch>` is natively linked to that issue (the issue's "Development" panel), readable via GraphQL `issue.linkedBranches`. `fetchLinkedBranches` returns `branchIssues: Record<branch, IssueInfo>`. In the worktree loop, a worktree whose branch is in `branchIssues` gets that `IssueInfo` attached to its item directly. This is the most robust join: it exists **before any PR** and is **stacked-proof** (each branch → its own issue). It can't be retrofitted onto existing branches (no API to link an existing branch — see [`limitations.md`](limitations.md)).
 
+**Fallback — the `feature/NNN-slug` branch convention.** When a worktree has no native link, `issueNumFromBranch` parses the issue number from the repo's documented branch name (`^(feature|feat|fix|hotfix)/(\d+)-`, per MMGIS `AGENTS.md`) and attaches issue NNN **only if it actually exists** in the fetched issues. This catches branches made the old way (no `gh issue develop`, no PR yet). It is convention-based, not fuzzy: it won't match `lean/pr-01-...` (prefix isn't a number) and never invents a link to a non-existent issue.
+
 ## Collapsing an issue onto its closing PR
 
 An open PR carries `linkedIssues: number[]`, from **two unioned sources**: GitHub's native `closingIssuesReferences` (read via GraphQL `fetchClosingRefs`) and a `Closes/Fixes/Resolves #N` parse of the PR body (`parseClosingIssues`, the fallback for stacked PRs whose non-default base makes GitHub ignore the keyword).
