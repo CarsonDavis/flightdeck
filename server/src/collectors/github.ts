@@ -16,6 +16,7 @@ function mapPr(raw: any, repo: string, mine: boolean, reviewReq: boolean): PrInf
     checks: rollupToChecks(raw.statusCheckRollup ?? []),
     url: `https://github.com/${repo}/pull/${raw.number}`,
     mine, reviewRequestedFromMe: reviewReq, state: 'OPEN',
+    body: raw.body ?? undefined,
   }
 }
 
@@ -28,6 +29,7 @@ export function parseAllPrs(json: string, repo: string): PrInfo[] {
     url: `https://github.com/${repo}/pull/${r.number}`,
     mine: false, reviewRequestedFromMe: false,
     state: (r.state ?? 'OPEN') as PrInfo['state'],
+    body: r.body ?? undefined,
   }))
 }
 
@@ -42,23 +44,24 @@ export function parseGhIssues(json: string, repo: string): IssueInfo[] {
   return (JSON.parse(json || '[]') as any[]).map(r => ({
     number: r.number, title: r.title,
     url: `https://github.com/${repo}/issues/${r.number}`,
+    body: r.body ?? undefined,
   }))
 }
 
 export async function fetchPrs(repoDir: string, repo: string): Promise<PrInfo[]> {
   const r = await run('gh', ['pr', 'status', '--json',
-    'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup'], repoDir)
+    'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,body'], repoDir)
   return r.ok ? parseGhStatus(r.stdout, repo) : []
 }
 
 export async function fetchAllPrs(repoDir: string, repo: string): Promise<PrInfo[]> {
   const r = await run('gh', ['pr', 'list', '--state', 'all', '--limit', '200',
-    '--json', 'number,title,headRefName,isDraft,state'], repoDir)
+    '--json', 'number,title,headRefName,isDraft,state,body'], repoDir)
   return r.ok ? parseAllPrs(r.stdout, repo) : []
 }
 
 export async function fetchIssues(repoDir: string, repo: string): Promise<IssueInfo[]> {
   const r = await run('gh', ['issue', 'list', '--assignee', '@me', '--state', 'open',
-    '--limit', '50', '--json', 'number,title,updatedAt'], repoDir)
+    '--limit', '50', '--json', 'number,title,updatedAt,body'], repoDir)
   return r.ok ? parseGhIssues(r.stdout, repo) : []
 }

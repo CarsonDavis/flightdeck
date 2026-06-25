@@ -81,6 +81,7 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     const w = ensure(`draft-${d.file}`)
     w.title = d.title
     ;(w as any)._draftStage = d.stage
+    ;(w as any)._draftBody = d.body
   }
 
   // Attach a merged/closed PR link to worktree items with no open PR, so finished
@@ -106,7 +107,9 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     w.badges = deriveBadges(w, draftStage, isMerged)
     w.stage = furthest(w.badges.length ? w.badges : [draftStage ?? 'drafting'])
     w.attention = deriveAttention(w.pr)
+    w.body = w.issue?.body ?? w.pr?.body ?? (w as any)._draftBody
     delete (w as any)._draftStage
+    delete (w as any)._draftBody
   }
   return items
 }

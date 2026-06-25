@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { fetchState, type Snapshot } from './api'
 import { Board } from './components/Board'
 import { AttentionLane } from './components/AttentionLane'
+import { Modal } from './components/Modal'
+import type { WorkItem } from './types'
 import './styles.css'
 
 type Filter = 'active' | 'all'
@@ -10,6 +12,7 @@ export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('active')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   useEffect(() => {
     let on = true
     const load = () => fetchState().then(s => on && setSnap(s)).catch(e => on && setErr(String(e)))
@@ -23,6 +26,9 @@ export function App() {
   // "Active" = things I'm working on or reviewing; hide finished (merged) work.
   const items = filter === 'active' ? all.filter(i => i.stage !== 'merged') : all
   const needs = items.filter(i => i.attention.length > 0).length
+  // resolve against the freshest data each poll; modal closes if the item disappears
+  const selected: WorkItem | undefined = selectedId ? all.find(i => i.id === selectedId) : undefined
+  const open = (i: WorkItem) => setSelectedId(i.id)
   return (
     <div className="app">
       <header className="topbar">
@@ -38,8 +44,9 @@ export function App() {
           <span className="ts">updated {new Date(snap.generatedAt).toLocaleTimeString()}</span>
         </div>
       </header>
-      <AttentionLane items={items} />
-      <Board items={items} />
+      <AttentionLane items={items} onOpen={open} />
+      <Board items={items} onOpen={open} />
+      {selected && <Modal item={selected} onClose={() => setSelectedId(null)} />}
     </div>
   )
 }

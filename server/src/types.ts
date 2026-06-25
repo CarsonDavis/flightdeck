@@ -19,8 +19,9 @@ export interface PrInfo {
   checks: ChecksState; headRefName: string; mine: boolean
   reviewRequestedFromMe: boolean
   state: 'OPEN' | 'MERGED' | 'CLOSED'
+  body?: string
 }
-export interface IssueInfo { number: number; url: string; title: string }
+export interface IssueInfo { number: number; url: string; title: string; body?: string }
 export interface WorktreeInfo { dir: string; branch: string }
 export interface DeploymentInfo {
   dir: string; branch: string; port: number | null; db: string | null
@@ -35,6 +36,7 @@ export interface DraftInfo {
   file: string; title: string
   stage: 'drafting' | 'draft_reviewed' | 'posted'
   issueNumber?: number
+  body?: string
 }
 
 export interface WorkItem {
@@ -48,6 +50,7 @@ export interface WorkItem {
   worktree?: WorktreeInfo
   deployment?: DeploymentInfo
   sessions: SessionRef[]
+  body?: string              // expandable detail text (issue body / draft / PR description)
   updatedAt?: string
 }
 

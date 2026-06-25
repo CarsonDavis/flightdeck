@@ -26,6 +26,6 @@ export function readDrafts(draftsDir: string): DraftInfo[] {
       const heading = body.match(/^#\s+(.+)$/m)?.[1]?.trim()
       const stage = (VALID.has(fm.stage) ? fm.stage : 'drafting') as DraftInfo['stage']
       const issueNumber = fm.issue ? Number(fm.issue) : undefined
-      return { file: f, title: heading ?? f, stage, issueNumber }
+      return { file: f, title: heading ?? f, stage, issueNumber, body: body.trim() }
     })
 }
