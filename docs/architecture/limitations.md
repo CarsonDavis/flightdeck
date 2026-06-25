@@ -4,11 +4,16 @@ A candid inventory for a reviewer trying to find bugs. Items are grouped by how 
 
 ## Genuine bugs / correctness risks
 
-### Issue ↔ PR linking is body-keyword only (no native / no inference)
-An open PR is now joined to the issue it closes by parsing **`Closes/Fixes/Resolves #N`** from the PR body (`parseClosingIssues` in `github.ts`); the issue collapses onto the PR's card (both links, PR column) instead of rendering a second `posted` card. Residual gaps:
-- A PR that closes an issue but **doesn't say so in its body** still shows two cards. GitHub's native link (`closingIssuesReferences`, set via the "Development" sidebar) is **not** read — only the body keyword is. Agents are instructed to include `Closes #N` (see MMGIS `AGENTS.md`); pre-existing PRs need a one-off body edit.
+### Issue ↔ PR linking: native field + body-keyword fallback
+An open PR is joined to the issue it closes from **two** sources, unioned into `PrInfo.linkedIssues`:
+1. **GitHub's native link** — `closingIssuesReferences(userLinkedOnly:false)` read via GraphQL (`fetchClosingRefs`). This is the authoritative "Development"-panel link and is read first.
+2. **Body keyword** — `Closes/Fixes/Resolves #N` parsed from the PR body (`parseClosingIssues`), as a fallback.
+
+The issue then collapses onto the PR's card (both links, PR column) instead of rendering a second `posted` card. Why both sources are needed and the residual sharp edges:
+- **The native link cannot be set via API.** Per GitHub community discussion #155339 there is *no* mutation to link an existing PR to an issue (the UI "Development" panel uses an internal endpoint; `createLinkedBranch` only makes new branches). So the only code-driven way to populate the link is the closing keyword in the PR body.
+- **Closing keywords only register natively on default-base PRs.** GitHub silently ignores `Closes #N` when the PR's base is *not* the default branch (verified on this repo). That's exactly why the body-keyword fallback exists: stacked PRs (base = another feature branch) never get a native `closingIssuesReferences`, but the dashboard still collapses them from the body text.
 - Linking is open-PR→issue only. A merged PR's issue is already closed (not fetched), so no collapse is needed there.
-- `git`/title-based heuristics are deliberately not used — only the explicit keyword, to avoid wrongly merging unrelated work.
+- `git`/title-based heuristics are deliberately not used — only explicit native links or the explicit keyword — to avoid wrongly merging unrelated work.
 
 ### Draft→issue title fallback can mis-collapse
 The draft dedup falls back to a **normalized exact-title match** when there's no front-matter `issue:`. Two unrelated drafts/issues that happen to share a normalized title would collapse incorrectly, and a draft whose title was lightly edited after posting would *fail* to collapse (showing both a `drafting`/`posted` draft card and the issue card). The front-matter path is reliable; the title fallback is best-effort.
