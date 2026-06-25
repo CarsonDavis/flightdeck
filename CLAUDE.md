@@ -46,6 +46,17 @@ and `docs/research-*.md` are historical/decision records — don't retrofit them
 - **Tests are not optional.** Backend logic changes need Vitest coverage
   (`server/test/*.test.ts`), ideally against captured real-output fixtures. Run
   `npm test` (both workspaces) before claiming done; report actual results.
+- **Never claim the frontend works from `tsc`/API checks alone.** `tsc` passes
+  clean on runtime React bugs (e.g. Rules-of-Hooks crashes) and says nothing
+  about whether the page renders or the dev server is even up. Before reporting
+  any UI change as working, run `npm run smoke` — it loads the board in a real
+  headless browser and fails on any console error, page error, failed request,
+  or empty render. Report its actual output. If it can't connect, the board is
+  down — restart it (see below) and re-run; don't report success.
+- **Keeping the board up:** `npm run dev` launched from an automated/background
+  context gets reaped (Vite dies with exit 143, leaving "server up, board
+  down"). Launch detached and verify: `nohup npm run dev >/tmp/flightdeck-dev.log
+  2>&1 </dev/null & disown`, then `npm run smoke`. (macOS has no `setsid`.)
 - Attribute work by **what it observably is** (files touched, real PR/server
   state), never by assumption (launch dir, mere existence). This principle has
   caught most of our bugs — uphold it.
