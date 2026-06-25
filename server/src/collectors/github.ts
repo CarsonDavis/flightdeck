@@ -65,6 +65,6 @@ export async function fetchAllPrs(repoDir: string, repo: string): Promise<PrInfo
 
 export async function fetchIssues(repoDir: string, repo: string): Promise<IssueInfo[]> {
   const r = await run('gh', ['issue', 'list', '--assignee', '@me', '--state', 'open',
-    '--limit', '50', '--json', 'number,title,updatedAt,body'], repoDir)
+    '--limit', '50', '--json', 'number,title,body'], repoDir)
   return r.ok ? parseGhIssues(r.stdout, repo) : []
 }

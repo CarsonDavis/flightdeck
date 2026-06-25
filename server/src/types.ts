@@ -53,7 +53,6 @@ export interface WorkItem {
   deployment?: DeploymentInfo
   sessions: SessionRef[]
   body?: string              // expandable detail text (issue body / draft / PR description)
-  updatedAt?: string
 }
 
 export interface RawState {

@@ -44,10 +44,10 @@ Light records: `reviewDecision`/`checks` are stubbed (`''`/`'none'`), `mine`/`re
 ### Issues — `fetchIssues` → `parseGhIssues`
 
 ```
-gh issue list --assignee @me --state open --limit 50 --json number,title,updatedAt,body
+gh issue list --assignee @me --state open --limit 50 --json number,title,body
 ```
 
-Only **my open** issues. `updatedAt` is requested but not stored on `IssueInfo` (it's dropped during parse).
+Only **my open** issues.
 
 All three `fetch*` return `[]` when `run` reports `!ok`.
 

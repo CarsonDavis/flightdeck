@@ -37,16 +37,24 @@ to it from the dashboard.
 
 ## How it works (in brief)
 
-- **Hybrid data:** poll for state *outside* the agent (GitHub PRs/reviews, git
-  worktrees, open dev-server ports); receive pushed Claude Code **hook** events
-  for state *inside* the agent (running / idle / blocked). The core board never
-  depends on agent self-report, so it can't rot.
-- **Local SPA + thin backend:** a modern web UI over a small local server that
-  shells out to `gh`, `git`, the MMGIS deployment skill's `list.sh`, and
-  `claude agents --json`.
-- **No tmux.** The agent layer uses native Claude Code primitives
-  (`claude agents`, hooks, stream-json, remote control) — verified, see the
-  spike doc.
+- **Observe reality, every poll.** The backend re-derives all state on an 8s loop
+  by shelling out to `gh` (PRs/issues), `git` (worktrees, merged branches), the
+  MMGIS deployment skill's `list.sh` (deployments), and `claude agents --json`
+  (live sessions) — plus reading Claude transcripts and issue `.md` drafts. The
+  core board never depends on agent self-report, so it can't rot.
+- **Sessions are attributed by what they touch.** A session is filed under the
+  worktree whose files it actually edits (from its transcript), not the directory
+  it launched in.
+- **Local SPA + thin backend, loopback-only.** A modern web UI over a small local
+  server bound to `127.0.0.1`.
+- **No tmux.** The embedded terminal launches/resumes Claude via native
+  primitives (`claude --resume`, node-pty, xterm.js) — see the spike doc.
+
+Liveness today is **poll-based**: a session shows running/resumable from
+`claude agents --json`, not from pushed events. Hook-based push status
+(`SessionStart`/`Stop`/`Notification`) and a staleness watchdog are planned — see
+[`ROADMAP.md`](ROADMAP.md). The full architecture lives in
+[`docs/architecture/`](docs/architecture/).
 
 ## Docs
 

@@ -44,5 +44,4 @@ export interface WorkItem {
   deployment?: DeploymentInfo
   sessions: SessionRef[]
   body?: string
-  updatedAt?: string
 }

@@ -37,7 +37,7 @@ describe('parseAllPrs', () => {
 describe('parseGhIssues', () => {
   it('builds issue urls', () => {
     const issues = parseGhIssues(
-      '[{"number":157,"title":"Seed config","updatedAt":"2026-06-18T16:16:54Z"}]',
+      '[{"number":157,"title":"Seed config"}]',
       'NASA-IMPACT/MMGIS')
     expect(issues[0].url).toBe('https://github.com/NASA-IMPACT/MMGIS/issues/157')
   })

@@ -4,9 +4,6 @@ A candid inventory for a reviewer trying to find bugs. Items are grouped by how 
 
 ## Genuine bugs / correctness risks
 
-### `WorkItem.updatedAt` is declared but never set
-`types.ts` declares `updatedAt?: string` on `WorkItem` (and the frontend mirror does too), but **nothing in `correlate.ts` ever assigns it**. `fetchIssues` even requests `updatedAt` from `gh`, and `parseGhIssues` drops it. So the field is permanently `undefined`. Either dead, or an unfinished feature (timeline/recency). Not currently consumed by the UI, so harmless today — but misleading to a reader.
-
 ### Issue ↔ PR / issue ↔ worktree never join
 An issue becomes its own item keyed `issue-<number>`; a worktree/PR for the same work keys by **branch**. There is **no signal** that links them, so a single piece of work that has *both* a posted issue *and* an open PR shows as **two cards**: one stuck at `posted` (the issue) and one at `pr_out`/`review_activity` (the PR/worktree). The only issue-linking that exists is draft→issue (front-matter `issue: N` or title match). `ROADMAP.md` lists issue↔PR linking as a future item and notes there's "no reliable signal today" (would need `Closes #N` parsing). This is a known, intended gap — but it means the board can double-count active work.
 

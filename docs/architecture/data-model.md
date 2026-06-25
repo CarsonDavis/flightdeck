@@ -130,7 +130,6 @@ The unit the board renders. Produced by the correlator; the only type that cross
 | `deployment?` | Linked `DeploymentInfo`. |
 | `sessions` | `SessionRef[]` attributed to this item's worktree. |
 | `body?` | Expandable detail markdown: issue body, else PR body, else draft body. |
-| `updatedAt?` | Declared but **never populated** anywhere in the codebase — see [`limitations.md`](limitations.md). |
 
 ## RawState
 
