@@ -3,6 +3,7 @@ import { fetchState, type Snapshot } from './api'
 import { Board } from './components/Board'
 import { AttentionLane } from './components/AttentionLane'
 import { Modal } from './components/Modal'
+import { Terminal, type TermTarget } from './components/Terminal'
 import type { WorkItem } from './types'
 import './styles.css'
 
@@ -13,6 +14,7 @@ export function App() {
   const [err, setErr] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('active')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [terminal, setTerminal] = useState<TermTarget | null>(null)
   useEffect(() => {
     let on = true
     const load = () => fetchState().then(s => on && setSnap(s)).catch(e => on && setErr(String(e)))
@@ -46,7 +48,8 @@ export function App() {
       </header>
       <AttentionLane items={items} onOpen={open} />
       <Board items={items} onOpen={open} />
-      {selected && <Modal item={selected} onClose={() => setSelectedId(null)} />}
+      {selected && <Modal item={selected} onClose={() => setSelectedId(null)} onOpenTerminal={setTerminal} />}
+      {terminal && <Terminal target={terminal} onClose={() => setTerminal(null)} />}
     </div>
   )
 }

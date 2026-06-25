@@ -3,8 +3,10 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { WorkItem } from '../types'
 import { Badge } from './Badge'
+import type { TermTarget } from './Terminal'
 
-export function Modal({ item, onClose }: { item: WorkItem; onClose: () => void }) {
+export function Modal({ item, onClose, onOpenTerminal }:
+  { item: WorkItem; onClose: () => void; onOpenTerminal: (t: TermTarget) => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -39,24 +41,33 @@ export function Modal({ item, onClose }: { item: WorkItem; onClose: () => void }
             : <p className="muted">No description.</p>}
         </div>
 
-        {(running.length > 0 || resumable.length > 0) && (
+        {(item.worktree || running.length > 0 || resumable.length > 0) && (
           <div className="modal-sessions">
-            <h3>Agent sessions</h3>
-            {running.map(s => (
-              <div key={s.sessionId} className="session session-running">
-                <span className="dot-running" /> running · <code>{s.sessionId.slice(0, 8)}</code>
-                {s.label && <span className="session-label"> — {s.label}</span>}
-              </div>
-            ))}
-            {resumable.map(s => (
+            <div className="sessions-head">
+              <h3>Agent sessions</h3>
+              {item.worktree && (
+                <button className="btn-new" onClick={() => onOpenTerminal({
+                  cwd: item.worktree!.dir, session: 'new',
+                  label: `new · ${item.worktree!.branch}`,
+                })}>+ New session</button>
+              )}
+            </div>
+            {[...running, ...resumable].map(s => (
               <div key={s.sessionId} className="session">
-                resumable · <code>{s.sessionId.slice(0, 8)}</code>
+                {s.status === 'running'
+                  ? <><span className="dot-running" /> running</>
+                  : <span className="muted">resumable</span>}
+                {' · '}<code>{s.sessionId.slice(0, 8)}</code>
                 {s.label && <span className="session-label"> — {s.label}</span>}
+                <button className="btn-resume" onClick={() => onOpenTerminal({
+                  cwd: s.cwd, session: s.sessionId,
+                  label: `resume · ${s.label ?? s.sessionId.slice(0, 8)}`,
+                })}>Resume ▸</button>
               </div>
             ))}
-            <p className="muted modal-note">
-              Interactive resume / launch lands in the next milestone (embedded terminal).
-            </p>
+            {running.length === 0 && resumable.length === 0 && (
+              <p className="muted">No prior sessions for this worktree yet — start one above.</p>
+            )}
           </div>
         )}
       </div>
