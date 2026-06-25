@@ -1,0 +1,56 @@
+import { config } from './config.js'
+import { buildWorkItems } from './correlate.js'
+import { fetchPrs, fetchIssues } from './collectors/github.js'
+import { fetchWorktrees } from './collectors/git.js'
+import { fetchDeployments } from './collectors/deployments.js'
+import { fetchAgents, listResumableSessions } from './collectors/agents.js'
+import { readDrafts } from './collectors/drafts.js'
+import type { WorkItem, RawState, SessionRef, WorktreeInfo } from './types.js'
+
+export interface Snapshot { items: WorkItem[]; generatedAt: string }
+
+export interface Deps {
+  prs(): Promise<RawState['prs']>; issues(): Promise<RawState['issues']>
+  worktrees(): Promise<WorktreeInfo[]>; deployments(): Promise<RawState['deployments']>
+  sessions(): Promise<SessionRef[]>
+  resumable(dir: string, live: Set<string>): SessionRef[]
+  drafts(): RawState['drafts']
+}
+
+const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
+  try { return await fn() } catch { return fallback }
+}
+
+export async function collectState(deps: Deps): Promise<Snapshot> {
+  const [prs, issues, worktrees, deployments, live] = await Promise.all([
+    safe(deps.prs, []), safe(deps.issues, []), safe(deps.worktrees, []),
+    safe(deps.deployments, []), safe(deps.sessions, []),
+  ])
+  const liveIds = new Set(live.map(s => s.sessionId))
+  const resumable = worktrees.flatMap(w => { try { return deps.resumable(w.dir, liveIds) } catch { return [] } })
+  const drafts = (() => { try { return deps.drafts() } catch { return [] } })()
+  const raw: RawState = { prs, issues, worktrees, deployments,
+    sessions: [...live, ...resumable], drafts }
+  return { items: buildWorkItems(raw), generatedAt: new Date().toISOString() }
+}
+
+// Production wiring across all configured repos
+export function liveDeps(): Deps {
+  return {
+    prs: async () => (await Promise.all(config.repos.map(r => fetchPrs(r.dir, r.githubRepo ?? '')))).flat(),
+    issues: async () => (await Promise.all(config.repos.map(r => fetchIssues(r.dir, r.githubRepo ?? '')))).flat(),
+    worktrees: async () => (await Promise.all(config.repos.map(r => fetchWorktrees(r.dir)))).flat(),
+    deployments: fetchDeployments,
+    sessions: fetchAgents,
+    resumable: listResumableSessions,
+    drafts: () => config.repos.flatMap(r => r.draftsDir ? readDrafts(r.draftsDir) : []),
+  }
+}
+
+let cache: Snapshot = { items: [], generatedAt: new Date(0).toISOString() }
+export const getCache = () => cache
+export async function refresh() { cache = await collectState(liveDeps()) }
+export function startPolling() {
+  refresh().catch(() => {})
+  setInterval(() => refresh().catch(() => {}), config.pollIntervalMs)
+}
