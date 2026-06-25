@@ -7,7 +7,7 @@ describe('health', () => {
     const { port } = server.address() as any
     const res = await fetch(`http://localhost:${port}/api/health`)
     const body = await res.json()
-    server.close()
+    await new Promise((r) => server.close(r))
     expect(body).toEqual({ ok: true })
   })
 })
