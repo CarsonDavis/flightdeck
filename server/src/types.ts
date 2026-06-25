@@ -28,7 +28,9 @@ export interface DeploymentInfo {
   dbExists: boolean; serverUp: boolean; url: string | null
 }
 export interface SessionRef {
-  sessionId: string; cwd: string
+  sessionId: string
+  cwd: string                // launch dir (where `claude --resume` should run)
+  ownerDir: string           // worktree dir this session actually works on (attributed by files touched)
   status: 'running' | 'resumable'
   label?: string; lastActive?: string
 }

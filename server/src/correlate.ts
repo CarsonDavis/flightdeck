@@ -69,12 +69,9 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     if (w) w.deployment = dep
   }
   for (const s of raw.sessions) {
-    // attribute to the worktree with the LONGEST matching dir prefix (handles
-    // nested worktrees correctly; `+ '/'` guards sibling-prefix false matches).
-    const wt = raw.worktrees
-      .filter(t => s.cwd === t.dir || s.cwd.startsWith(t.dir + '/'))
-      .sort((a, b) => b.dir.length - a.dir.length)[0]
-    const w = wt && itemByDir.get(wt.dir)
+    // sessions are pre-attributed (agents.ts) to the worktree whose files they
+    // touch — attach by that ownerDir, not by where they were launched.
+    const w = itemByDir.get(s.ownerDir)
     if (w) w.sessions.push(s)
   }
   // Posted GitHub issues → one item per issue.

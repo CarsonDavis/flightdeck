@@ -3,17 +3,18 @@ import { buildWorkItems } from './correlate.js'
 import { fetchPrs, fetchIssues, fetchAllPrs } from './collectors/github.js'
 import { fetchWorktrees, fetchMergedBranches } from './collectors/git.js'
 import { fetchDeployments } from './collectors/deployments.js'
-import { fetchAgents, listResumableSessions } from './collectors/agents.js'
+import { fetchLiveAgents, collectSessions } from './collectors/agents.js'
 import { readDrafts } from './collectors/drafts.js'
 import type { WorkItem, RawState, SessionRef, WorktreeInfo } from './types.js'
+import type { LiveAgent } from './collectors/agents.js'
 
 export interface Snapshot { items: WorkItem[]; generatedAt: string }
 
 export interface Deps {
   prs(): Promise<RawState['prs']>; issues(): Promise<RawState['issues']>
   worktrees(): Promise<WorktreeInfo[]>; deployments(): Promise<RawState['deployments']>
-  sessions(): Promise<SessionRef[]>
-  resumable(dir: string, live: Set<string>): SessionRef[]
+  liveAgents(): Promise<LiveAgent[]>
+  sessions(worktreeDirs: string[], liveIds: Set<string>): SessionRef[]
   drafts(): RawState['drafts']
   mergedBranches(): Promise<string[]>
   allPrs(): Promise<RawState['allPrs']>
@@ -27,15 +28,16 @@ const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
 export async function collectState(deps: Deps): Promise<Snapshot> {
   const [prs, issues, worktrees, deployments, live, mergedBranches, allPrs] = await Promise.all([
     safe(deps.prs, []), safe(deps.issues, []), safe(deps.worktrees, []),
-    safe(deps.deployments, []), safe(deps.sessions, []), safe(deps.mergedBranches, []),
+    safe(deps.deployments, []), safe(deps.liveAgents, []), safe(deps.mergedBranches, []),
     safe(deps.allPrs, []),
   ])
   const liveIds = new Set(live.map(s => s.sessionId))
-  const resumable = worktrees.flatMap(w => { try { return deps.resumable(w.dir, liveIds) } catch { return [] } })
+  // sessions are attributed to the worktree whose files they touch (see agents.ts)
+  const sessions = (() => { try { return deps.sessions(worktrees.map(w => w.dir), liveIds) } catch { return [] } })()
   const drafts = (() => { try { return deps.drafts() } catch { return [] } })()
   const defaultBranches = (() => { try { return deps.defaultBranches() } catch { return [] } })()
   const raw: RawState = { prs, issues, worktrees, deployments,
-    sessions: [...live, ...resumable], drafts, mergedBranches, allPrs, defaultBranches }
+    sessions, drafts, mergedBranches, allPrs, defaultBranches }
   return { items: buildWorkItems(raw), generatedAt: new Date().toISOString() }
 }
 
@@ -48,8 +50,8 @@ export function liveDeps(): Deps {
     mergedBranches: async () => (await Promise.all(config.repos.map(r => fetchMergedBranches(r.dir, r.defaultBranch)))).flat(),
     allPrs: async () => (await Promise.all(config.repos.map(r => fetchAllPrs(r.dir, r.githubRepo ?? '')))).flat(),
     deployments: fetchDeployments,
-    sessions: fetchAgents,
-    resumable: listResumableSessions,
+    liveAgents: fetchLiveAgents,
+    sessions: collectSessions,
     drafts: () => config.repos.flatMap(r => r.draftsDir ? readDrafts(r.draftsDir) : []),
     defaultBranches: () => config.repos.map(r => r.defaultBranch),
   }
