@@ -48,10 +48,10 @@ export function App() {
           <span className="ts">updated {new Date(snap.generatedAt).toLocaleTimeString()}</span>
         </div>
       </header>
-      <AttentionLane items={items} onOpen={open} />
+      <AttentionLane items={items} onOpen={open} onOpenTerminal={setTerminal} />
       {/* items in the attention lane are promoted out of their column to avoid
           rendering the same card twice on screen */}
-      <Board items={items.filter(i => i.attention.length === 0)} onOpen={open} />
+      <Board items={items.filter(i => i.attention.length === 0)} onOpen={open} onOpenTerminal={setTerminal} />
       {selected && <Modal item={selected} onClose={closeModal} onOpenTerminal={setTerminal} />}
       {terminal && <Terminal target={terminal} onClose={() => setTerminal(null)} />}
     </div>
