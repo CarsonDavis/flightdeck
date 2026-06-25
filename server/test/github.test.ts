@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { parseGhStatus, parseGhIssues, parseAllPrs, parseClosingIssues } from '../src/collectors/github.js'
+import { parseGhStatus, parseGhIssues, parseAllPrs, parseClosingIssues, parseClosingRefsGraphql } from '../src/collectors/github.js'
 
 const status = readFileSync(new URL('./fixtures/gh-status.json', import.meta.url), 'utf8')
 
@@ -33,6 +33,22 @@ describe('parseClosingIssues', () => {
   it('returns [] when there is no closing reference or no body', () => {
     expect(parseClosingIssues('mentions #5 but does not close it')).toEqual([])
     expect(parseClosingIssues(undefined)).toEqual([])
+  })
+})
+
+describe('parseClosingRefsGraphql', () => {
+  it('maps PR number → closing issue numbers from the GraphQL shape', () => {
+    const json = JSON.stringify({ data: { repository: { pullRequests: { nodes: [
+      { number: 150, closingIssuesReferences: { nodes: [{ number: 148 }] } },
+      { number: 999, closingIssuesReferences: { nodes: [] } },
+    ] } } } })
+    const m = parseClosingRefsGraphql(json)
+    expect(m.get(150)).toEqual([148])
+    expect(m.has(999)).toBe(false)   // no refs → not in the map
+  })
+  it('tolerates malformed/empty input', () => {
+    expect(parseClosingRefsGraphql('').size).toBe(0)
+    expect(parseClosingRefsGraphql('not json').size).toBe(0)
   })
 })
 

@@ -66,10 +66,44 @@ export function parseGhIssues(json: string, repo: string): IssueInfo[] {
   }))
 }
 
+// GitHub's native issue↔PR link (the "Development" panel), read via GraphQL.
+// userLinkedOnly:false includes both manual UI links and body-keyword auto-links.
+// This is the authoritative source; body parsing is only a fallback for stacked
+// PRs (closing keywords don't register on non-default base branches).
+export function parseClosingRefsGraphql(json: string): Map<number, number[]> {
+  const out = new Map<number, number[]>()
+  let o: any
+  try { o = JSON.parse(json || '{}') } catch { return out }
+  const nodes = o?.data?.repository?.pullRequests?.nodes ?? []
+  for (const p of nodes) {
+    const refs = (p.closingIssuesReferences?.nodes ?? []).map((n: any) => n.number)
+    if (refs.length) out.set(p.number, refs)
+  }
+  return out
+}
+
+export async function fetchClosingRefs(repoDir: string, repo: string): Promise<Map<number, number[]>> {
+  const [owner, name] = repo.split('/')
+  if (!owner || !name) return new Map()
+  const query = `{ repository(owner:"${owner}",name:"${name}"){ pullRequests(first:100, states:OPEN){ nodes{ number closingIssuesReferences(first:10, userLinkedOnly:false){ nodes{ number } } } } } }`
+  const r = await run('gh', ['api', 'graphql', '-f', `query=${query}`], repoDir)
+  return r.ok ? parseClosingRefsGraphql(r.stdout) : new Map()
+}
+
 export async function fetchPrs(repoDir: string, repo: string): Promise<PrInfo[]> {
-  const r = await run('gh', ['pr', 'status', '--json',
-    'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,state,body'], repoDir)
-  return r.ok ? parseGhStatus(r.stdout, repo) : []
+  const [r, refs] = await Promise.all([
+    run('gh', ['pr', 'status', '--json',
+      'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,state,body'], repoDir),
+    fetchClosingRefs(repoDir, repo),
+  ])
+  if (!r.ok) return []
+  const prs = parseGhStatus(r.stdout, repo)
+  // merge native GraphQL links (authoritative) with body-keyword fallback
+  for (const pr of prs) {
+    const native = refs.get(pr.number) ?? []
+    pr.linkedIssues = [...new Set([...pr.linkedIssues, ...native])]
+  }
+  return prs
 }
 
 export async function fetchAllPrs(repoDir: string, repo: string): Promise<PrInfo[]> {
