@@ -4,7 +4,6 @@ import { Card } from './Card'
 const REASON: Record<AttentionFlag, string> = {
   review_changes_requested: 'Changes requested', review_requested_from_me: 'Review requested from you',
   checks_failing: 'CI failing', pr_approved_ready: 'Approved — ready to merge',
-  deployment_down: 'Deployment down',
 }
 export function AttentionLane({ items }: { items: WorkItem[] }) {
   const needs = items.filter(i => i.attention.length > 0)

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type {
-  RawState, WorkItem, Stage, AttentionFlag, PrInfo, DeploymentInfo,
+  RawState, WorkItem, Stage, AttentionFlag, PrInfo,
 } from './types.js'
 
 const ORDER: Stage[] = ['drafting','draft_reviewed','posted','in_progress','deployed','pr_out','review_activity','merged']
@@ -21,13 +21,12 @@ function deriveBadges(i: Partial<WorkItem>, draftStage?: Stage): Stage[] {
   return ORDER.filter(s => b.has(s))
 }
 
-function deriveAttention(pr?: PrInfo, dep?: DeploymentInfo): AttentionFlag[] {
+function deriveAttention(pr?: PrInfo): AttentionFlag[] {
   const a: AttentionFlag[] = []
   if (pr?.mine && pr.reviewDecision === 'CHANGES_REQUESTED') a.push('review_changes_requested')
   if (pr?.reviewRequestedFromMe) a.push('review_requested_from_me')
   if (pr?.mine && pr.checks === 'failing') a.push('checks_failing')
   if (pr?.mine && pr.reviewDecision === 'APPROVED' && !pr.isDraft) a.push('pr_approved_ready')
-  if (dep && !dep.serverUp) a.push('deployment_down')
   return a
 }
 
@@ -80,7 +79,7 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     const draftStage = (w as any)._draftStage as Stage | undefined
     w.badges = deriveBadges(w, draftStage)
     w.stage = furthest(w.badges.length ? w.badges : [draftStage ?? 'drafting'])
-    w.attention = deriveAttention(w.pr, w.deployment)
+    w.attention = deriveAttention(w.pr)
     delete (w as any)._draftStage
   }
   return items

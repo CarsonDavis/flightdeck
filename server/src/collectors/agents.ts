@@ -1,4 +1,4 @@
-import { readdirSync, statSync, readFileSync, existsSync } from 'node:fs'
+import { readdirSync, statSync, openSync, readSync, closeSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { run } from '../exec.js'
 import { config } from '../config.js'
@@ -14,9 +14,23 @@ export function parseAgents(json: string): SessionRef[] {
   }))
 }
 
+// Read only the head of a transcript — the first user message is at the top, and
+// transcripts can be many MB, so never read them whole.
+function readHead(file: string, bytes = 65536): string {
+  const fd = openSync(file, 'r')
+  try {
+    const buf = Buffer.alloc(bytes)
+    const n = readSync(fd, buf, 0, bytes, 0)
+    return buf.toString('utf8', 0, n)
+  } finally { closeSync(fd) }
+}
+
 function firstUserMessage(file: string): string | undefined {
   try {
-    for (const line of readFileSync(file, 'utf8').split('\n')) {
+    const head = readHead(file)
+    // drop a trailing partial line so JSON.parse doesn't choke on a cut-off record
+    const lines = head.split('\n').slice(0, -1)
+    for (const line of lines) {
       if (!line.trim()) continue
       const o = JSON.parse(line)
       const content = o?.message?.content ?? o?.content

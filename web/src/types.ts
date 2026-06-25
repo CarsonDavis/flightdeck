@@ -8,7 +8,6 @@ export type AttentionFlag =
   | 'review_requested_from_me'
   | 'checks_failing'
   | 'pr_approved_ready'
-  | 'deployment_down'
 
 export type ChecksState = 'passing' | 'failing' | 'pending' | 'none'
 

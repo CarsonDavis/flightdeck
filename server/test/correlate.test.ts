@@ -29,9 +29,11 @@ describe('buildWorkItems', () => {
     expect(it0.stage).toBe('review_activity')
     expect(it0.badges).toEqual(expect.arrayContaining(['in_progress', 'deployed', 'pr_out', 'review_activity']))
   })
-  it('flags attention: changes requested, checks failing, deployment down', () => {
+  it('flags attention for changes-requested + failing checks, but NOT for a down deployment', () => {
     const it0 = items.find(i => i.pr?.number === 150)!
     expect(it0.attention).toEqual(expect.arrayContaining(
-      ['review_changes_requested', 'checks_failing', 'deployment_down']))
+      ['review_changes_requested', 'checks_failing']))
+    // a down deployment is the resting state, not an alert — must not flood the lane
+    expect(it0.attention).not.toContain('deployment_down')
   })
 })

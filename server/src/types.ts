@@ -7,7 +7,9 @@ export type AttentionFlag =
   | 'review_requested_from_me'   // someone wants my review
   | 'checks_failing'             // my PR's CI is red
   | 'pr_approved_ready'          // my PR approved + not draft
-  | 'deployment_down'            // a deployment exists but server is down
+  // NOTE: deployment-down is deliberately NOT an attention flag — deployments
+  // rest in the "down" state and start on demand, so flagging them all is noise.
+  // The card already conveys up/down via the ▶ open link.
 
 export type ChecksState = 'passing' | 'failing' | 'pending' | 'none'
 
