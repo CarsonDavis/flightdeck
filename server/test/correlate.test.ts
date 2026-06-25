@@ -16,6 +16,7 @@ const raw: RawState = {
   mergedBranches: [],
   allPrs: [],
   defaultBranches: [],
+  branchIssues: {},
 }
 
 describe('buildWorkItems', () => {
@@ -44,7 +45,7 @@ describe('buildWorkItems', () => {
 
 describe('buildWorkItems — draft ↔ issue dedup', () => {
   const base = { prs: [], worktrees: [], deployments: [], sessions: [],
-    mergedBranches: [], allPrs: [], defaultBranches: [] }
+    mergedBranches: [], allPrs: [], defaultBranches: [], branchIssues: {} }
   it('collapses a draft into its posted issue (title match) and keeps unposted drafts standalone', () => {
     const items = buildWorkItems({
       ...base,
@@ -77,7 +78,7 @@ describe('buildWorkItems — issue ↔ PR collapse', () => {
         reviewDecision: '', checks: 'none', url: 'https://github.com/x/y/pull/200',
         mine: true, reviewRequestedFromMe: false, state: 'OPEN', linkedIssues: [42] }],
       issues: [{ number: 42, title: 'Do feature X', url: 'https://github.com/x/y/issues/42' }],
-      deployments: [], sessions: [], drafts: [], mergedBranches: [], allPrs: [], defaultBranches: [],
+      deployments: [], sessions: [], drafts: [], mergedBranches: [], allPrs: [], defaultBranches: [], branchIssues: {},
     })
     // exactly one card, not two (no standalone issue-42 item)
     expect(items.find(i => i.id === 'issue-42')).toBeUndefined()
@@ -85,6 +86,22 @@ describe('buildWorkItems — issue ↔ PR collapse', () => {
     expect(it0.issue?.number).toBe(42)        // both links present on the one card
     expect(it0.stage).toBe('pr_out')          // lives in the PR column
     expect(it0.badges).toEqual(expect.arrayContaining(['posted', 'in_progress', 'pr_out']))
+  })
+})
+
+describe('buildWorkItems — branch ↔ issue link (gh issue develop)', () => {
+  it('attaches a linked-branch issue to its worktree and makes no standalone issue card', () => {
+    const items = buildWorkItems({
+      prs: [], allPrs: [], deployments: [], sessions: [], drafts: [],
+      mergedBranches: [], defaultBranches: [],
+      worktrees: [{ dir: '/Users/cdavis/github/MMGIS-x', branch: 'feat/x' }],
+      issues: [{ number: 42, title: 'Do X', url: 'https://github.com/x/y/issues/42' }],
+      branchIssues: { 'feat/x': { number: 42, title: 'Do X', url: 'https://github.com/x/y/issues/42' } },
+    })
+    expect(items.find(i => i.id === 'issue-42')).toBeUndefined()   // no duplicate
+    const it0 = items.find(i => i.worktree?.branch === 'feat/x')!
+    expect(it0.issue?.number).toBe(42)         // issue shown on the worktree card
+    expect(it0.badges).toEqual(expect.arrayContaining(['posted', 'in_progress']))
   })
 })
 
@@ -97,7 +114,7 @@ describe('buildWorkItems — merged / stale worktrees', () => {
         db: 'd', dbExists: true, serverUp: false, url: 'http://localhost:9001' }],
       sessions: [], drafts: [],
       mergedBranches: ['lean/pr-01-foundation'],
-      defaultBranches: [],
+      defaultBranches: [], branchIssues: {},
       allPrs: [{ number: 129, title: 'Lean 1/13', headRefName: 'lean/pr-01-foundation',
         isDraft: false, reviewDecision: '', checks: 'none',
         url: 'https://github.com/x/y/pull/129', mine: false, reviewRequestedFromMe: false,
@@ -117,7 +134,7 @@ describe('buildWorkItems — merged / stale worktrees', () => {
       prs: [], issues: [], deployments: [], sessions: [], drafts: [],
       worktrees: [{ dir: '/Users/cdavis/github/MMGIS-issue-skill', branch: 'feature/issue-skill' }],
       mergedBranches: [],   // squash merge: branch tip is NOT an ancestor of development
-      defaultBranches: [],
+      defaultBranches: [], branchIssues: {},
       allPrs: [{ number: 117, title: 'Issue skill', headRefName: 'feature/issue-skill',
         isDraft: false, reviewDecision: '', checks: 'none',
         url: 'https://github.com/x/y/pull/117', mine: false, reviewRequestedFromMe: false,
@@ -131,7 +148,7 @@ describe('buildWorkItems — merged / stale worktrees', () => {
   it('does NOT mark the default-branch checkout as in_progress (it is the trunk)', () => {
     const items = buildWorkItems({
       prs: [], issues: [], deployments: [], sessions: [], drafts: [],
-      mergedBranches: [], allPrs: [],
+      mergedBranches: [], allPrs: [], branchIssues: {},
       worktrees: [{ dir: '/Users/cdavis/github/MMGIS', branch: 'development' }],
       defaultBranches: ['development'],
     })
@@ -142,7 +159,7 @@ describe('buildWorkItems — merged / stale worktrees', () => {
   it('keeps two detached-HEAD worktrees as separate items (no clobber)', () => {
     const items = buildWorkItems({
       prs: [], issues: [], deployments: [], sessions: [], drafts: [],
-      mergedBranches: [], allPrs: [], defaultBranches: [],
+      mergedBranches: [], allPrs: [], defaultBranches: [], branchIssues: {},
       worktrees: [
         { dir: '/Users/cdavis/github/A', branch: '(detached)' },
         { dir: '/Users/cdavis/github/B', branch: '(detached)' },

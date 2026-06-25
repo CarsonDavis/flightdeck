@@ -1,6 +1,6 @@
 import { config } from './config.js'
 import { buildWorkItems } from './correlate.js'
-import { fetchPrs, fetchIssues, fetchAllPrs } from './collectors/github.js'
+import { fetchPrs, fetchIssues, fetchAllPrs, fetchLinkedBranches } from './collectors/github.js'
 import { fetchWorktrees, fetchMergedBranches } from './collectors/git.js'
 import { fetchDeployments } from './collectors/deployments.js'
 import { fetchLiveAgents, collectSessions } from './collectors/agents.js'
@@ -19,6 +19,7 @@ export interface Deps {
   mergedBranches(): Promise<string[]>
   allPrs(): Promise<RawState['allPrs']>
   defaultBranches(): string[]
+  branchIssues(): Promise<RawState['branchIssues']>
 }
 
 const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
@@ -26,10 +27,10 @@ const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
 }
 
 export async function collectState(deps: Deps): Promise<Snapshot> {
-  const [prs, issues, worktrees, deployments, live, mergedBranches, allPrs] = await Promise.all([
+  const [prs, issues, worktrees, deployments, live, mergedBranches, allPrs, branchIssues] = await Promise.all([
     safe(deps.prs, []), safe(deps.issues, []), safe(deps.worktrees, []),
     safe(deps.deployments, []), safe(deps.liveAgents, []), safe(deps.mergedBranches, []),
-    safe(deps.allPrs, []),
+    safe(deps.allPrs, []), safe(deps.branchIssues, {}),
   ])
   const liveIds = new Set(live.map(s => s.sessionId))
   // sessions are attributed to the worktree whose files they touch (see agents.ts)
@@ -37,7 +38,7 @@ export async function collectState(deps: Deps): Promise<Snapshot> {
   const drafts = (() => { try { return deps.drafts() } catch { return [] } })()
   const defaultBranches = (() => { try { return deps.defaultBranches() } catch { return [] } })()
   const raw: RawState = { prs, issues, worktrees, deployments,
-    sessions, drafts, mergedBranches, allPrs, defaultBranches }
+    sessions, drafts, mergedBranches, allPrs, defaultBranches, branchIssues }
   return { items: buildWorkItems(raw), generatedAt: new Date().toISOString() }
 }
 
@@ -49,6 +50,7 @@ export function liveDeps(): Deps {
     worktrees: async () => (await Promise.all(config.repos.map(r => fetchWorktrees(r.dir)))).flat(),
     mergedBranches: async () => (await Promise.all(config.repos.map(r => fetchMergedBranches(r.dir, r.defaultBranch)))).flat(),
     allPrs: async () => (await Promise.all(config.repos.map(r => fetchAllPrs(r.dir, r.githubRepo ?? '')))).flat(),
+    branchIssues: async () => Object.assign({}, ...await Promise.all(config.repos.map(r => fetchLinkedBranches(r.dir, r.githubRepo ?? '')))),
     deployments: fetchDeployments,
     liveAgents: fetchLiveAgents,
     sessions: collectSessions,

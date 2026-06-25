@@ -55,6 +55,10 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     w.worktree = wt
     w.title = wt.branch
     itemByDir.set(wt.dir, w)
+    // a branch linked to an issue via `gh issue develop` resolves that issue
+    // directly — the most robust join (works before any PR, survives stacking).
+    const linked = raw.branchIssues[wt.branch]
+    if (linked) w.issue = linked
   }
   for (const pr of raw.prs) {
     // key by branch (stable id): keeps an item's id constant when a PR first
@@ -74,18 +78,18 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     const w = itemByDir.get(s.ownerDir)
     if (w) w.sessions.push(s)
   }
-  // An open PR that closes an issue ("Closes #N" in its body) IS that issue's
-  // work — attach the issue to the PR's item so the card shows both links, rather
-  // than rendering a separate `posted` issue card. (Open PRs are on items by now.)
-  const prByLinkedIssue = new Map<number, WorkItem>()
+  // An issue is "claimed" by an item when (a) an open PR closes it ("Closes #N"
+  // in the body / native link) or (b) a worktree's branch is linked to it. Either
+  // way the issue is that item's work — attach it there (both links on one card)
+  // instead of rendering a separate `posted` issue card.
+  const claimedBy = new Map<number, WorkItem>()
   for (const w of byBranch.values()) {
-    if (!w.pr) continue
-    for (const n of w.pr.linkedIssues) if (!prByLinkedIssue.has(n)) prByLinkedIssue.set(n, w)
+    if (w.pr) for (const n of w.pr.linkedIssues) if (!claimedBy.has(n)) claimedBy.set(n, w)
+    if (w.worktree && w.issue && !claimedBy.has(w.issue.number)) claimedBy.set(w.issue.number, w)
   }
-  // Posted GitHub issues → attach to the closing PR's item, else one item per issue.
   for (const issue of raw.issues) {
-    const prItem = prByLinkedIssue.get(issue.number)
-    if (prItem) { if (!prItem.issue) prItem.issue = issue }   // collapse onto the PR card
+    const owner = claimedBy.get(issue.number)
+    if (owner) { if (!owner.issue) owner.issue = issue }   // collapse onto the existing card
     else { const w = ensure(`issue-${issue.number}`); w.issue = issue; w.title = issue.title }
   }
   // Drafts: a draft that maps to a posted issue is the SAME work as that issue —

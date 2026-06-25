@@ -106,6 +106,33 @@ export async function fetchPrs(repoDir: string, repo: string): Promise<PrInfo[]>
   return prs
 }
 
+// Branch ↔ issue links created by `gh issue develop` (the issue's "Development"
+// panel). Readable via GraphQL `issue.linkedBranches`. This is the most robust
+// join — it exists before any PR and survives stacked PRs (each branch → its
+// own issue). Returns branch name → the issue it's linked to.
+export function parseLinkedBranches(json: string, repo: string): Record<string, IssueInfo> {
+  const out: Record<string, IssueInfo> = {}
+  let o: any
+  try { o = JSON.parse(json || '{}') } catch { return out }
+  const issues = o?.data?.repository?.issues?.nodes ?? []
+  for (const iss of issues) {
+    for (const b of iss.linkedBranches?.nodes ?? []) {
+      const name = b?.ref?.name
+      if (!name) continue   // deleted branch → null ref
+      out[name] = { number: iss.number, title: iss.title, url: `https://github.com/${repo}/issues/${iss.number}` }
+    }
+  }
+  return out
+}
+
+export async function fetchLinkedBranches(repoDir: string, repo: string): Promise<Record<string, IssueInfo>> {
+  const [owner, name] = repo.split('/')
+  if (!owner || !name) return {}
+  const query = `{ repository(owner:"${owner}",name:"${name}"){ issues(first:100, states:OPEN){ nodes{ number title linkedBranches(first:10){ nodes{ ref{ name } } } } } } }`
+  const r = await run('gh', ['api', 'graphql', '-f', `query=${query}`], repoDir)
+  return r.ok ? parseLinkedBranches(r.stdout, repo) : {}
+}
+
 export async function fetchAllPrs(repoDir: string, repo: string): Promise<PrInfo[]> {
   const r = await run('gh', ['pr', 'list', '--state', 'all', '--limit', '200',
     '--json', 'number,title,headRefName,isDraft,state,body'], repoDir)

@@ -62,4 +62,5 @@ export interface RawState {
   mergedBranches: string[]   // branches merged into a repo's default branch (= done)
   allPrs: PrInfo[]           // PRs in any state, for linking merged/closed work by branch
   defaultBranches: string[]  // each repo's trunk (development/main) — not feature work
+  branchIssues: Record<string, IssueInfo>  // branch name → issue it's linked to (gh issue develop)
 }
