@@ -1,7 +1,7 @@
 import { config } from './config.js'
 import { buildWorkItems } from './correlate.js'
 import { fetchPrs, fetchIssues } from './collectors/github.js'
-import { fetchWorktrees } from './collectors/git.js'
+import { fetchWorktrees, fetchMergedBranches } from './collectors/git.js'
 import { fetchDeployments } from './collectors/deployments.js'
 import { fetchAgents, listResumableSessions } from './collectors/agents.js'
 import { readDrafts } from './collectors/drafts.js'
@@ -15,6 +15,7 @@ export interface Deps {
   sessions(): Promise<SessionRef[]>
   resumable(dir: string, live: Set<string>): SessionRef[]
   drafts(): RawState['drafts']
+  mergedBranches(): Promise<string[]>
 }
 
 const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
@@ -22,15 +23,15 @@ const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
 }
 
 export async function collectState(deps: Deps): Promise<Snapshot> {
-  const [prs, issues, worktrees, deployments, live] = await Promise.all([
+  const [prs, issues, worktrees, deployments, live, mergedBranches] = await Promise.all([
     safe(deps.prs, []), safe(deps.issues, []), safe(deps.worktrees, []),
-    safe(deps.deployments, []), safe(deps.sessions, []),
+    safe(deps.deployments, []), safe(deps.sessions, []), safe(deps.mergedBranches, []),
   ])
   const liveIds = new Set(live.map(s => s.sessionId))
   const resumable = worktrees.flatMap(w => { try { return deps.resumable(w.dir, liveIds) } catch { return [] } })
   const drafts = (() => { try { return deps.drafts() } catch { return [] } })()
   const raw: RawState = { prs, issues, worktrees, deployments,
-    sessions: [...live, ...resumable], drafts }
+    sessions: [...live, ...resumable], drafts, mergedBranches }
   return { items: buildWorkItems(raw), generatedAt: new Date().toISOString() }
 }
 
@@ -40,6 +41,7 @@ export function liveDeps(): Deps {
     prs: async () => (await Promise.all(config.repos.map(r => fetchPrs(r.dir, r.githubRepo ?? '')))).flat(),
     issues: async () => (await Promise.all(config.repos.map(r => fetchIssues(r.dir, r.githubRepo ?? '')))).flat(),
     worktrees: async () => (await Promise.all(config.repos.map(r => fetchWorktrees(r.dir)))).flat(),
+    mergedBranches: async () => (await Promise.all(config.repos.map(r => fetchMergedBranches(r.dir, r.defaultBranch)))).flat(),
     deployments: fetchDeployments,
     sessions: fetchAgents,
     resumable: listResumableSessions,

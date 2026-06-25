@@ -7,17 +7,20 @@ const ORDER: Stage[] = ['drafting','draft_reviewed','posted','in_progress','depl
 const furthest = (stages: Stage[]): Stage =>
   stages.reduce((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), 'drafting')
 
-function deriveBadges(i: Partial<WorkItem>, draftStage?: Stage): Stage[] {
+function deriveBadges(i: Partial<WorkItem>, draftStage: Stage | undefined, merged: boolean): Stage[] {
   const b = new Set<Stage>()
   if (draftStage) b.add(draftStage)
   if (i.issue) b.add('posted')
-  if (i.worktree) b.add('in_progress')
-  if (i.deployment) b.add('deployed')
+  // a worktree on a merged branch is finished, not in progress
+  if (i.worktree && !merged) b.add('in_progress')
+  // "deployed" means the server is actually serving, not merely configured
+  if (i.deployment?.serverUp) b.add('deployed')
   if (i.pr) {
     b.add('pr_out')
     if (i.pr.reviewDecision === 'CHANGES_REQUESTED' || i.pr.reviewDecision === 'APPROVED')
       b.add('review_activity')
   }
+  if (merged) b.add('merged')
   return ORDER.filter(s => b.has(s))
 }
 
@@ -74,10 +77,12 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     if (!linked) { const w = ensure(`issue-${issue.number}`); w.issue = issue; w.title = issue.title }
   }
 
+  const merged = new Set(raw.mergedBranches)
   const items = [...byBranch.values()]
   for (const w of items) {
     const draftStage = (w as any)._draftStage as Stage | undefined
-    w.badges = deriveBadges(w, draftStage)
+    const isMerged = !!w.worktree && merged.has(w.worktree.branch)
+    w.badges = deriveBadges(w, draftStage, isMerged)
     w.stage = furthest(w.badges.length ? w.badges : [draftStage ?? 'drafting'])
     w.attention = deriveAttention(w.pr)
     delete (w as any)._draftStage

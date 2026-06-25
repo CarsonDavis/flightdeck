@@ -9,9 +9,10 @@ const raw: RawState = {
   issues: [{ number: 148, title: 'jsdom env', url: 'https://github.com/x/y/issues/148' }],
   worktrees: [{ dir: '/Users/cdavis/github/MMGIS-tests-jsdom', branch: 'tests-jsdom' }],
   deployments: [{ dir: 'MMGIS-tests-jsdom', branch: 'tests-jsdom', port: 9000,
-    db: 'mmgis_x', dbExists: true, serverUp: false, url: 'http://localhost:9001' }],
+    db: 'mmgis_x', dbExists: true, serverUp: true, url: 'http://localhost:9001' }],
   sessions: [{ sessionId: 'abc', cwd: '/Users/cdavis/github/MMGIS-tests-jsdom', status: 'running' }],
   drafts: [{ file: '2026-06-16-jsdom.md', title: 'jsdom env', stage: 'posted', issueNumber: 148 }],
+  mergedBranches: [],
 }
 
 describe('buildWorkItems', () => {
@@ -35,5 +36,23 @@ describe('buildWorkItems', () => {
       ['review_changes_requested', 'checks_failing']))
     // a down deployment is the resting state, not an alert — must not flood the lane
     expect(it0.attention).not.toContain('deployment_down')
+  })
+})
+
+describe('buildWorkItems — merged / stale worktrees', () => {
+  it('marks a merged branch as merged (not in_progress) and treats a down deployment as not deployed', () => {
+    const items = buildWorkItems({
+      prs: [], issues: [],
+      worktrees: [{ dir: '/Users/cdavis/github/MMGIS-lean-pr-01', branch: 'lean/pr-01-foundation' }],
+      deployments: [{ dir: 'MMGIS-lean-pr-01', branch: 'lean/pr-01-foundation', port: 9000,
+        db: 'd', dbExists: true, serverUp: false, url: 'http://localhost:9001' }],
+      sessions: [], drafts: [],
+      mergedBranches: ['lean/pr-01-foundation'],
+    })
+    const it0 = items.find(i => i.worktree?.branch === 'lean/pr-01-foundation')!
+    expect(it0.stage).toBe('merged')
+    expect(it0.badges).not.toContain('in_progress')
+    expect(it0.badges).not.toContain('deployed')   // server down → not "deployed"
+    expect(it0.badges).toContain('merged')
   })
 })

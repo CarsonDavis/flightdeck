@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseWorktrees } from '../src/collectors/git.js'
+import { parseWorktrees, parseMergedBranches } from '../src/collectors/git.js'
 
 const sample = `worktree /Users/cdavis/github/MMGIS
 HEAD 42b9e0ad
@@ -22,5 +22,19 @@ describe('parseWorktrees', () => {
   })
   it('handles detached', () => {
     expect(wts[2].branch).toBe('(detached)')
+  })
+})
+
+describe('parseMergedBranches', () => {
+  // `git branch --merged development` output: * current, + in-a-worktree, plain
+  const sample = `  feature/old
+* development
++ lean/pr-01-foundation
++ lean/pr-02-sidecar-proxy
+`
+  it('lists merged branches, stripping markers and excluding the default branch', () => {
+    const m = parseMergedBranches(sample, 'development')
+    expect(m).toEqual(['feature/old', 'lean/pr-01-foundation', 'lean/pr-02-sidecar-proxy'])
+    expect(m).not.toContain('development')
   })
 })

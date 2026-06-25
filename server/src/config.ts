@@ -4,6 +4,7 @@ import path from 'node:path'
 export interface RepoConfig {
   name: string
   dir: string
+  defaultBranch: string   // a branch merged into this is "done"
   draftsDir?: string      // absolute dir of issue .md drafts
   githubRepo?: string     // owner/name, for URL building
 }
@@ -16,6 +17,7 @@ export const config = {
     {
       name: 'MMGIS',
       dir: path.join(HOME, 'github/MMGIS'),
+      defaultBranch: 'development',
       draftsDir: path.join(HOME, 'github/MMGIS/docs/superpowers/issues'),
       githubRepo: 'NASA-IMPACT/MMGIS',
     },

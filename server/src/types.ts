@@ -53,4 +53,5 @@ export interface WorkItem {
 export interface RawState {
   prs: PrInfo[]; issues: IssueInfo[]; worktrees: WorktreeInfo[]
   deployments: DeploymentInfo[]; sessions: SessionRef[]; drafts: DraftInfo[]
+  mergedBranches: string[]   // branches merged into a repo's default branch (= done)
 }

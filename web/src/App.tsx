@@ -4,9 +4,12 @@ import { Board } from './components/Board'
 import { AttentionLane } from './components/AttentionLane'
 import './styles.css'
 
+type Filter = 'active' | 'all'
+
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [filter, setFilter] = useState<Filter>('active')
   useEffect(() => {
     let on = true
     const load = () => fetchState().then(s => on && setSnap(s)).catch(e => on && setErr(String(e)))
@@ -15,15 +18,23 @@ export function App() {
   }, [])
   if (err && !snap) return <div className="empty">Cannot reach server: {err}</div>
   if (!snap) return <div className="empty">Loading…</div>
-  const items = snap.items
+  const all = snap.items
+  const doneCount = all.filter(i => i.stage === 'merged').length
+  // "Active" = things I'm working on or reviewing; hide finished (merged) work.
+  const items = filter === 'active' ? all.filter(i => i.stage !== 'merged') : all
   const needs = items.filter(i => i.attention.length > 0).length
   return (
     <div className="app">
       <header className="topbar">
         <h1>Flightdeck</h1>
+        <div className="filter">
+          <button className={filter === 'active' ? 'on' : ''} onClick={() => setFilter('active')}>Active</button>
+          <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All</button>
+        </div>
         <div className="counts">
-          <span>{items.length} items</span>
+          <span>{items.length} shown</span>
           <span className="needs">{needs} need me</span>
+          {doneCount > 0 && <span className="done">{doneCount} done</span>}
           <span className="ts">updated {new Date(snap.generatedAt).toLocaleTimeString()}</span>
         </div>
       </header>
