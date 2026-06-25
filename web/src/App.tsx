@@ -15,12 +15,14 @@ export function App() {
   const [filter, setFilter] = useState<Filter>('active')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [terminal, setTerminal] = useState<TermTarget | null>(null)
+  // all hooks must run unconditionally, before any early return below
   useEffect(() => {
     let on = true
     const load = () => fetchState().then(s => on && setSnap(s)).catch(e => on && setErr(String(e)))
     load(); const id = setInterval(load, 8000)
     return () => { on = false; clearInterval(id) }
   }, [])
+  const closeModal = useCallback(() => setSelectedId(null), [])
   if (err && !snap) return <div className="empty">Cannot reach server: {err}</div>
   if (!snap) return <div className="empty">Loading…</div>
   const all = snap.items
@@ -31,7 +33,6 @@ export function App() {
   // resolve against the freshest data each poll; modal closes if the item disappears
   const selected: WorkItem | undefined = selectedId ? all.find(i => i.id === selectedId) : undefined
   const open = (i: WorkItem) => setSelectedId(i.id)
-  const closeModal = useCallback(() => setSelectedId(null), [])
   return (
     <div className="app">
       <header className="topbar">
