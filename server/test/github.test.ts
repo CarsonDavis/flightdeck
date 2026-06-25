@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { parseGhStatus, parseGhIssues } from '../src/collectors/github.js'
+import { parseGhStatus, parseGhIssues, parseAllPrs } from '../src/collectors/github.js'
 
 const status = readFileSync(new URL('./fixtures/gh-status.json', import.meta.url), 'utf8')
 
@@ -18,6 +18,19 @@ describe('parseGhStatus', () => {
   })
   it('builds a github PR url', () => {
     expect(prs[0].url).toMatch(/^https:\/\/github\.com\/NASA-IMPACT\/MMGIS\/pull\/\d+$/)
+  })
+  it('marks status PRs as OPEN', () => {
+    expect(prs.every(p => p.state === 'OPEN')).toBe(true)
+  })
+})
+
+describe('parseAllPrs', () => {
+  it('carries PR state and builds urls for linking merged/closed work', () => {
+    const all = parseAllPrs(
+      '[{"number":129,"title":"Lean 1","headRefName":"lean/pr-01-foundation","isDraft":false,"state":"MERGED"}]',
+      'NASA-IMPACT/MMGIS')
+    expect(all[0]).toMatchObject({ number: 129, state: 'MERGED',
+      url: 'https://github.com/NASA-IMPACT/MMGIS/pull/129', mine: false })
   })
 })
 

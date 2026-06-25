@@ -16,6 +16,7 @@ export interface PrInfo {
   reviewDecision: '' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED'
   checks: ChecksState; headRefName: string; mine: boolean
   reviewRequestedFromMe: boolean
+  state: 'OPEN' | 'MERGED' | 'CLOSED'
 }
 export interface IssueInfo { number: number; url: string; title: string }
 export interface WorktreeInfo { dir: string; branch: string }

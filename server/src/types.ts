@@ -18,6 +18,7 @@ export interface PrInfo {
   reviewDecision: '' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED'
   checks: ChecksState; headRefName: string; mine: boolean
   reviewRequestedFromMe: boolean
+  state: 'OPEN' | 'MERGED' | 'CLOSED'
 }
 export interface IssueInfo { number: number; url: string; title: string }
 export interface WorktreeInfo { dir: string; branch: string }
@@ -54,4 +55,5 @@ export interface RawState {
   prs: PrInfo[]; issues: IssueInfo[]; worktrees: WorktreeInfo[]
   deployments: DeploymentInfo[]; sessions: SessionRef[]; drafts: DraftInfo[]
   mergedBranches: string[]   // branches merged into a repo's default branch (= done)
+  allPrs: PrInfo[]           // PRs in any state, for linking merged/closed work by branch
 }

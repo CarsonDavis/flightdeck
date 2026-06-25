@@ -15,8 +15,20 @@ function mapPr(raw: any, repo: string, mine: boolean, reviewReq: boolean): PrInf
     isDraft: !!raw.isDraft, reviewDecision: raw.reviewDecision ?? '',
     checks: rollupToChecks(raw.statusCheckRollup ?? []),
     url: `https://github.com/${repo}/pull/${raw.number}`,
-    mine, reviewRequestedFromMe: reviewReq,
+    mine, reviewRequestedFromMe: reviewReq, state: 'OPEN',
   }
+}
+
+// Lighter PR records (any state) used only to attach a link to merged/closed work
+// by branch — no review/check data needed.
+export function parseAllPrs(json: string, repo: string): PrInfo[] {
+  return (JSON.parse(json || '[]') as any[]).map(r => ({
+    number: r.number, title: r.title, headRefName: r.headRefName,
+    isDraft: !!r.isDraft, reviewDecision: '' as const, checks: 'none' as const,
+    url: `https://github.com/${repo}/pull/${r.number}`,
+    mine: false, reviewRequestedFromMe: false,
+    state: (r.state ?? 'OPEN') as PrInfo['state'],
+  }))
 }
 
 export function parseGhStatus(json: string, repo: string): PrInfo[] {
@@ -37,6 +49,12 @@ export async function fetchPrs(repoDir: string, repo: string): Promise<PrInfo[]>
   const r = await run('gh', ['pr', 'status', '--json',
     'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup'], repoDir)
   return r.ok ? parseGhStatus(r.stdout, repo) : []
+}
+
+export async function fetchAllPrs(repoDir: string, repo: string): Promise<PrInfo[]> {
+  const r = await run('gh', ['pr', 'list', '--state', 'all', '--limit', '200',
+    '--json', 'number,title,headRefName,isDraft,state'], repoDir)
+  return r.ok ? parseAllPrs(r.stdout, repo) : []
 }
 
 export async function fetchIssues(repoDir: string, repo: string): Promise<IssueInfo[]> {

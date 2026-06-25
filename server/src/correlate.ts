@@ -15,7 +15,7 @@ function deriveBadges(i: Partial<WorkItem>, draftStage: Stage | undefined, merge
   if (i.worktree && !merged) b.add('in_progress')
   // "deployed" means the server is actually serving, not merely configured
   if (i.deployment?.serverUp) b.add('deployed')
-  if (i.pr) {
+  if (i.pr && i.pr.state === 'OPEN') {
     b.add('pr_out')
     if (i.pr.reviewDecision === 'CHANGES_REQUESTED' || i.pr.reviewDecision === 'APPROVED')
       b.add('review_activity')
@@ -75,6 +75,21 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     // attach issue to a PR item if a draft linked them; else leave as its own posted item
     const linked = [...byBranch.values()].find(w => w.issue?.number === issue.number)
     if (!linked) { const w = ensure(`issue-${issue.number}`); w.issue = issue; w.title = issue.title }
+  }
+
+  // Attach a merged/closed PR link to worktree items with no open PR, so finished
+  // work is still clickable. Prefer a MERGED PR, else the highest-numbered one.
+  const prByBranch = new Map<string, typeof raw.allPrs[number]>()
+  for (const p of raw.allPrs) {
+    const cur = prByBranch.get(p.headRefName)
+    if (!cur || (p.state === 'MERGED' && cur.state !== 'MERGED') || p.number > cur.number)
+      prByBranch.set(p.headRefName, p)
+  }
+  for (const w of byBranch.values()) {
+    if (w.worktree && !w.pr) {
+      const p = prByBranch.get(w.worktree.branch)
+      if (p) w.pr = p
+    }
   }
 
   const merged = new Set(raw.mergedBranches)

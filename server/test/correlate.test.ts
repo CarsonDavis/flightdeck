@@ -5,7 +5,7 @@ import type { RawState } from '../src/types.js'
 const raw: RawState = {
   prs: [{ number: 150, title: 'jsdom', headRefName: 'tests-jsdom',
     isDraft: false, reviewDecision: 'CHANGES_REQUESTED', checks: 'failing',
-    url: 'https://github.com/x/y/pull/150', mine: true, reviewRequestedFromMe: false }],
+    url: 'https://github.com/x/y/pull/150', mine: true, reviewRequestedFromMe: false, state: 'OPEN' }],
   issues: [{ number: 148, title: 'jsdom env', url: 'https://github.com/x/y/issues/148' }],
   worktrees: [{ dir: '/Users/cdavis/github/MMGIS-tests-jsdom', branch: 'tests-jsdom' }],
   deployments: [{ dir: 'MMGIS-tests-jsdom', branch: 'tests-jsdom', port: 9000,
@@ -13,6 +13,7 @@ const raw: RawState = {
   sessions: [{ sessionId: 'abc', cwd: '/Users/cdavis/github/MMGIS-tests-jsdom', status: 'running' }],
   drafts: [{ file: '2026-06-16-jsdom.md', title: 'jsdom env', stage: 'posted', issueNumber: 148 }],
   mergedBranches: [],
+  allPrs: [],
 }
 
 describe('buildWorkItems', () => {
@@ -48,11 +49,17 @@ describe('buildWorkItems — merged / stale worktrees', () => {
         db: 'd', dbExists: true, serverUp: false, url: 'http://localhost:9001' }],
       sessions: [], drafts: [],
       mergedBranches: ['lean/pr-01-foundation'],
+      allPrs: [{ number: 129, title: 'Lean 1/13', headRefName: 'lean/pr-01-foundation',
+        isDraft: false, reviewDecision: '', checks: 'none',
+        url: 'https://github.com/x/y/pull/129', mine: false, reviewRequestedFromMe: false,
+        state: 'MERGED' }],
     })
     const it0 = items.find(i => i.worktree?.branch === 'lean/pr-01-foundation')!
     expect(it0.stage).toBe('merged')
     expect(it0.badges).not.toContain('in_progress')
     expect(it0.badges).not.toContain('deployed')   // server down → not "deployed"
+    expect(it0.badges).not.toContain('pr_out')     // a merged PR is not "PR out"
     expect(it0.badges).toContain('merged')
+    expect(it0.pr?.number).toBe(129)               // merged PR is linkable
   })
 })
