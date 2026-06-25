@@ -61,20 +61,26 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     const wt = raw.worktrees.find(t => s.cwd === t.dir || s.cwd.startsWith(t.dir + '/'))
     if (wt) ensure(wt.branch).sessions.push(s)
   }
-  // drafts/issues: attach by issue number to any item whose PR closes it, else standalone
-  for (const d of raw.drafts) {
-    const issue = d.issueNumber ? raw.issues.find(i => i.number === d.issueNumber) : undefined
-    // standalone draft item keyed by file (no worktree yet)
-    const key = `draft-${d.file}`
-    const w = ensure(key)
-    w.title = d.title
-    if (issue) w.issue = issue
-    ;(w as any)._draftStage = d.stage
-  }
+  // Posted GitHub issues → one item per issue.
   for (const issue of raw.issues) {
-    // attach issue to a PR item if a draft linked them; else leave as its own posted item
-    const linked = [...byBranch.values()].find(w => w.issue?.number === issue.number)
-    if (!linked) { const w = ensure(`issue-${issue.number}`); w.issue = issue; w.title = issue.title }
+    const w = ensure(`issue-${issue.number}`)
+    w.issue = issue
+    w.title = issue.title
+  }
+  // Drafts: a draft that maps to a posted issue is the SAME work as that issue —
+  // collapse it into the posted card instead of duplicating. Link by front-matter
+  // `issue: N` (authoritative) and fall back to a normalized title match. Only
+  // unposted drafts become their own drafting cards.
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+  const issueByNum = new Map(raw.issues.map(i => [i.number, i]))
+  const issueByTitle = new Map(raw.issues.map(i => [norm(i.title), i]))
+  for (const d of raw.drafts) {
+    const linked = (d.issueNumber ? issueByNum.get(d.issueNumber) : undefined)
+      ?? issueByTitle.get(norm(d.title))
+    if (linked) continue  // represented by the posted issue card — no duplicate
+    const w = ensure(`draft-${d.file}`)
+    w.title = d.title
+    ;(w as any)._draftStage = d.stage
   }
 
   // Attach a merged/closed PR link to worktree items with no open PR, so finished

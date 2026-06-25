@@ -40,6 +40,33 @@ describe('buildWorkItems', () => {
   })
 })
 
+describe('buildWorkItems — draft ↔ issue dedup', () => {
+  const base = { prs: [], worktrees: [], deployments: [], sessions: [],
+    mergedBranches: [], allPrs: [] }
+  it('collapses a draft into its posted issue (title match) and keeps unposted drafts standalone', () => {
+    const items = buildWorkItems({
+      ...base,
+      issues: [{ number: 148, title: 'jsdom env', url: 'https://github.com/x/y/issues/148' }],
+      drafts: [
+        { file: 'a.md', title: 'jsdom env', stage: 'drafting' },          // matches #148 → no card
+        { file: 'b.md', title: 'Some unposted idea', stage: 'drafting' }, // no match → drafting card
+      ],
+    })
+    expect(items.find(i => i.id === 'draft-a.md')).toBeUndefined()
+    expect(items.filter(i => i.stage === 'posted')).toHaveLength(1)
+    const standalone = items.find(i => i.id === 'draft-b.md')!
+    expect(standalone.stage).toBe('drafting')
+  })
+  it('honors front-matter issue number even when titles differ', () => {
+    const items = buildWorkItems({
+      ...base,
+      issues: [{ number: 148, title: 'Run unit tests in jsdom', url: 'u' }],
+      drafts: [{ file: 'a.md', title: 'totally different wording', stage: 'posted', issueNumber: 148 }],
+    })
+    expect(items.find(i => i.id === 'draft-a.md')).toBeUndefined()
+  })
+})
+
 describe('buildWorkItems — merged / stale worktrees', () => {
   it('marks a merged branch as merged (not in_progress) and treats a down deployment as not deployed', () => {
     const items = buildWorkItems({
