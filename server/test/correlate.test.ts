@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest'
+import { buildWorkItems } from '../src/correlate.js'
+import type { RawState } from '../src/types.js'
+
+const raw: RawState = {
+  prs: [{ number: 150, title: 'jsdom', headRefName: 'tests-jsdom',
+    isDraft: false, reviewDecision: 'CHANGES_REQUESTED', checks: 'failing',
+    url: 'https://github.com/x/y/pull/150', mine: true, reviewRequestedFromMe: false }],
+  issues: [{ number: 148, title: 'jsdom env', url: 'https://github.com/x/y/issues/148' }],
+  worktrees: [{ dir: '/Users/cdavis/github/MMGIS-tests-jsdom', branch: 'tests-jsdom' }],
+  deployments: [{ dir: 'MMGIS-tests-jsdom', branch: 'tests-jsdom', port: 9000,
+    db: 'mmgis_x', dbExists: true, serverUp: false, url: 'http://localhost:9001' }],
+  sessions: [{ sessionId: 'abc', cwd: '/Users/cdavis/github/MMGIS-tests-jsdom', status: 'running' }],
+  drafts: [{ file: '2026-06-16-jsdom.md', title: 'jsdom env', stage: 'posted', issueNumber: 148 }],
+}
+
+describe('buildWorkItems', () => {
+  const items = buildWorkItems(raw)
+  it('joins pr+worktree+deployment+session+draft into one item', () => {
+    const it0 = items.find(i => i.pr?.number === 150)!
+    expect(it0.worktree?.branch).toBe('tests-jsdom')
+    expect(it0.deployment?.url).toBe('http://localhost:9001')
+    expect(it0.sessions.some(s => s.status === 'running')).toBe(true)
+  })
+  it('derives furthest stage = review_activity (changes requested) with concurrent badges', () => {
+    const it0 = items.find(i => i.pr?.number === 150)!
+    // CHANGES_REQUESTED ranks above pr_out, so the item lives in the Review column,
+    // while still carrying badges for every concurrent state it occupies.
+    expect(it0.stage).toBe('review_activity')
+    expect(it0.badges).toEqual(expect.arrayContaining(['in_progress', 'deployed', 'pr_out', 'review_activity']))
+  })
+  it('flags attention: changes requested, checks failing, deployment down', () => {
+    const it0 = items.find(i => i.pr?.number === 150)!
+    expect(it0.attention).toEqual(expect.arrayContaining(
+      ['review_changes_requested', 'checks_failing', 'deployment_down']))
+  })
+})
