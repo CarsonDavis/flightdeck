@@ -7,12 +7,15 @@ const ORDER: Stage[] = ['drafting','draft_reviewed','posted','in_progress','depl
 const furthest = (stages: Stage[]): Stage =>
   stages.reduce((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), 'drafting')
 
-function deriveBadges(i: Partial<WorkItem>, draftStage: Stage | undefined, merged: boolean): Stage[] {
+function deriveBadges(i: Partial<WorkItem>, draftStage: Stage | undefined,
+  merged: boolean, isDefaultBranch: boolean): Stage[] {
   const b = new Set<Stage>()
   if (draftStage) b.add(draftStage)
   if (i.issue) b.add('posted')
-  // a worktree on a merged branch is finished, not in progress
-  if (i.worktree && !merged) b.add('in_progress')
+  // a worktree is "in progress" only if it's real feature work: not merged, and
+  // not the repo's trunk (the default-branch checkout is the integration branch,
+  // not active work).
+  if (i.worktree && !merged && !isDefaultBranch) b.add('in_progress')
   // "deployed" means the server is actually serving, not merely configured
   if (i.deployment?.serverUp) b.add('deployed')
   if (i.pr && i.pr.state === 'OPEN') {
@@ -41,25 +44,38 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     return w
   }
 
-  // worktrees are the spine for active work; key by branch
+  // worktrees are the spine for active work; key by branch, but never let a second
+  // worktree clobber the first's (two detached HEADs both read "(detached)", and
+  // two worktrees can share a branch) — fall back to keying by dir.
+  const itemByDir = new Map<string, WorkItem>()
   for (const wt of raw.worktrees) {
-    const w = ensure(wt.branch)
+    const taken = byBranch.get(wt.branch)?.worktree
+    const key = (wt.branch === '(detached)' || taken) ? `wt-${wt.dir}` : wt.branch
+    const w = ensure(key)
     w.worktree = wt
     w.title = wt.branch
+    itemByDir.set(wt.dir, w)
   }
   for (const pr of raw.prs) {
+    // key by branch (stable id): keeps an item's id constant when a PR first
+    // appears, so an open modal/selection doesn't vanish on the next poll.
     const w = ensure(pr.headRefName)
     w.pr = pr; w.title = pr.title
-    if (pr.number) w.id = `pr-${pr.number}`
   }
   for (const dep of raw.deployments) {
     // match deployment dir basename to a worktree dir basename
     const wt = raw.worktrees.find(t => path.basename(t.dir) === dep.dir)
-    if (wt) ensure(wt.branch).deployment = dep
+    const w = wt && itemByDir.get(wt.dir)
+    if (w) w.deployment = dep
   }
   for (const s of raw.sessions) {
-    const wt = raw.worktrees.find(t => s.cwd === t.dir || s.cwd.startsWith(t.dir + '/'))
-    if (wt) ensure(wt.branch).sessions.push(s)
+    // attribute to the worktree with the LONGEST matching dir prefix (handles
+    // nested worktrees correctly; `+ '/'` guards sibling-prefix false matches).
+    const wt = raw.worktrees
+      .filter(t => s.cwd === t.dir || s.cwd.startsWith(t.dir + '/'))
+      .sort((a, b) => b.dir.length - a.dir.length)[0]
+    const w = wt && itemByDir.get(wt.dir)
+    if (w) w.sessions.push(s)
   }
   // Posted GitHub issues → one item per issue.
   for (const issue of raw.issues) {
@@ -89,7 +105,10 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
   const prByBranch = new Map<string, typeof raw.allPrs[number]>()
   for (const p of raw.allPrs) {
     const cur = prByBranch.get(p.headRefName)
-    if (!cur || (p.state === 'MERGED' && cur.state !== 'MERGED') || p.number > cur.number)
+    // Prefer a MERGED PR; among same merged-ness, prefer the higher number.
+    // (The old `|| p.number > cur.number` let a later higher OPEN PR clobber a
+    // MERGED one.)
+    if (!cur || (cur.state !== 'MERGED' && (p.state === 'MERGED' || p.number > cur.number)))
       prByBranch.set(p.headRefName, p)
   }
   for (const w of byBranch.values()) {
@@ -100,6 +119,7 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
   }
 
   const merged = new Set(raw.mergedBranches)
+  const defaults = new Set(raw.defaultBranches)
   const items = [...byBranch.values()]
   for (const w of items) {
     const draftStage = (w as any)._draftStage as Stage | undefined
@@ -107,7 +127,8 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     // merges that local `git branch --merged` can't detect) OR the branch is an
     // ancestor of the default branch locally (catches merges with no PR).
     const isMerged = w.pr?.state === 'MERGED' || (!!w.worktree && merged.has(w.worktree.branch))
-    w.badges = deriveBadges(w, draftStage, isMerged)
+    const isDefault = !!w.worktree && defaults.has(w.worktree.branch)
+    w.badges = deriveBadges(w, draftStage, isMerged, isDefault)
     w.stage = furthest(w.badges.length ? w.badges : [draftStage ?? 'drafting'])
     w.attention = deriveAttention(w.pr)
     w.body = w.issue?.body ?? w.pr?.body ?? (w as any)._draftBody

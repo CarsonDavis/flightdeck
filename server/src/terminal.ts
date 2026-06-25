@@ -31,7 +31,16 @@ export function attachTerminal(server: Server): void {
       return
     }
 
-    const args = session && session !== 'new' ? ['--resume', session] : []
+    // `session` is interpolated into `claude --resume <session>` argv. Reject
+    // anything that isn't a UUID so it can't smuggle a flag/arg to claude.
+    const isResume = session !== 'new'
+    if (isResume && !/^[0-9a-f-]{36}$/i.test(session)) {
+      ws.send('\r\n\x1b[31m[flightdeck] refused: invalid session id\x1b[0m\r\n')
+      ws.close()
+      return
+    }
+
+    const args = isResume ? ['--resume', session] : []
     let term: pty.IPty
     try {
       term = pty.spawn(CLAUDE_BIN, args, {
@@ -45,17 +54,39 @@ export function attachTerminal(server: Server): void {
       return
     }
 
-    term.onData(d => { try { ws.send(d) } catch { /* socket closing */ } })
-    term.onExit(() => { try { ws.close() } catch { /* already closed */ } })
+    // Single idempotent teardown, called from every end path (ws close/error,
+    // pty exit). Without an 'error' listener, a socket error would be an
+    // unhandled 'error' event → uncaught exception → whole server down.
+    let done = false
+    const cleanup = () => {
+      if (done) return
+      done = true
+      try { term.kill() } catch { /* already gone */ }
+      try { ws.close() } catch { /* already closed */ }
+    }
+
+    term.onData(d => {
+      try { ws.send(d) } catch { /* socket closing */ }
+      // crude backpressure: pause the pty if the socket can't keep up (e.g. a
+      // flooding child like `yes`), resume once the buffer drains.
+      if ((ws.bufferedAmount ?? 0) > 1_000_000) {
+        term.pause()
+        const resume = () => { if ((ws.bufferedAmount ?? 0) < 100_000) term.resume(); else setTimeout(resume, 50) }
+        resume()
+      }
+    })
+    term.onExit(cleanup)
 
     ws.on('message', raw => {
       let msg: any
       try { msg = JSON.parse(raw.toString()) } catch { return }
       if (msg.t === 'i' && typeof msg.d === 'string') term.write(msg.d)
-      else if (msg.t === 'r' && msg.cols > 0 && msg.rows > 0) {
+      else if (msg.t === 'r' && Number.isInteger(msg.cols) && Number.isInteger(msg.rows)
+        && msg.cols > 0 && msg.rows > 0 && msg.cols <= 1000 && msg.rows <= 1000) {
         try { term.resize(msg.cols, msg.rows) } catch { /* ignore bad size */ }
       }
     })
-    ws.on('close', () => { try { term.kill() } catch { /* already gone */ } })
+    ws.on('close', cleanup)
+    ws.on('error', cleanup)
   })
 }

@@ -14,6 +14,7 @@ const raw: RawState = {
   drafts: [{ file: '2026-06-16-jsdom.md', title: 'jsdom env', stage: 'posted', issueNumber: 148 }],
   mergedBranches: [],
   allPrs: [],
+  defaultBranches: [],
 }
 
 describe('buildWorkItems', () => {
@@ -42,7 +43,7 @@ describe('buildWorkItems', () => {
 
 describe('buildWorkItems — draft ↔ issue dedup', () => {
   const base = { prs: [], worktrees: [], deployments: [], sessions: [],
-    mergedBranches: [], allPrs: [] }
+    mergedBranches: [], allPrs: [], defaultBranches: [] }
   it('collapses a draft into its posted issue (title match) and keeps unposted drafts standalone', () => {
     const items = buildWorkItems({
       ...base,
@@ -76,6 +77,7 @@ describe('buildWorkItems — merged / stale worktrees', () => {
         db: 'd', dbExists: true, serverUp: false, url: 'http://localhost:9001' }],
       sessions: [], drafts: [],
       mergedBranches: ['lean/pr-01-foundation'],
+      defaultBranches: [],
       allPrs: [{ number: 129, title: 'Lean 1/13', headRefName: 'lean/pr-01-foundation',
         isDraft: false, reviewDecision: '', checks: 'none',
         url: 'https://github.com/x/y/pull/129', mine: false, reviewRequestedFromMe: false,
@@ -95,6 +97,7 @@ describe('buildWorkItems — merged / stale worktrees', () => {
       prs: [], issues: [], deployments: [], sessions: [], drafts: [],
       worktrees: [{ dir: '/Users/cdavis/github/MMGIS-issue-skill', branch: 'feature/issue-skill' }],
       mergedBranches: [],   // squash merge: branch tip is NOT an ancestor of development
+      defaultBranches: [],
       allPrs: [{ number: 117, title: 'Issue skill', headRefName: 'feature/issue-skill',
         isDraft: false, reviewDecision: '', checks: 'none',
         url: 'https://github.com/x/y/pull/117', mine: false, reviewRequestedFromMe: false,
@@ -103,5 +106,30 @@ describe('buildWorkItems — merged / stale worktrees', () => {
     const it0 = items.find(i => i.worktree?.branch === 'feature/issue-skill')!
     expect(it0.stage).toBe('merged')
     expect(it0.badges).not.toContain('in_progress')
+  })
+
+  it('does NOT mark the default-branch checkout as in_progress (it is the trunk)', () => {
+    const items = buildWorkItems({
+      prs: [], issues: [], deployments: [], sessions: [], drafts: [],
+      mergedBranches: [], allPrs: [],
+      worktrees: [{ dir: '/Users/cdavis/github/MMGIS', branch: 'development' }],
+      defaultBranches: ['development'],
+    })
+    const it0 = items.find(i => i.worktree?.branch === 'development')!
+    expect(it0.badges).not.toContain('in_progress')
+  })
+
+  it('keeps two detached-HEAD worktrees as separate items (no clobber)', () => {
+    const items = buildWorkItems({
+      prs: [], issues: [], deployments: [], sessions: [], drafts: [],
+      mergedBranches: [], allPrs: [], defaultBranches: [],
+      worktrees: [
+        { dir: '/Users/cdavis/github/A', branch: '(detached)' },
+        { dir: '/Users/cdavis/github/B', branch: '(detached)' },
+      ],
+    })
+    const detached = items.filter(i => i.worktree)
+    expect(detached).toHaveLength(2)
+    expect(new Set(detached.map(i => i.worktree!.dir)).size).toBe(2)
   })
 })

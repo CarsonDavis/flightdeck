@@ -59,10 +59,14 @@ export function Modal({ item, onClose, onOpenTerminal }:
                       : <span className="muted">resumable</span>}
                     {' · '}<code>{s.sessionId.slice(0, 8)}</code>
                     {s.label && <span className="session-label"> — {s.label}</span>}
-                    <button className="btn-resume" onClick={() => onOpenTerminal({
-                      cwd: s.cwd, session: s.sessionId,
-                      label: `resume · ${s.label ?? s.sessionId.slice(0, 8)}`,
-                    })}>Resume ▸</button>
+                    {/* Resume only resumable sessions: resuming a live one would
+                        spawn a 2nd claude on the same transcript. */}
+                    {s.status === 'resumable'
+                      ? <button className="btn-resume" onClick={() => onOpenTerminal({
+                          cwd: s.cwd, session: s.sessionId,
+                          label: `resume · ${s.label ?? s.sessionId.slice(0, 8)}`,
+                        })}>Resume ▸</button>
+                      : <span className="session-live muted">live elsewhere</span>}
                   </div>
                 ))}
               </div>

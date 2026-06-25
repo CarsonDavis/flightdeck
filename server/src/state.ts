@@ -17,6 +17,7 @@ export interface Deps {
   drafts(): RawState['drafts']
   mergedBranches(): Promise<string[]>
   allPrs(): Promise<RawState['allPrs']>
+  defaultBranches(): string[]
 }
 
 const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
@@ -32,8 +33,9 @@ export async function collectState(deps: Deps): Promise<Snapshot> {
   const liveIds = new Set(live.map(s => s.sessionId))
   const resumable = worktrees.flatMap(w => { try { return deps.resumable(w.dir, liveIds) } catch { return [] } })
   const drafts = (() => { try { return deps.drafts() } catch { return [] } })()
+  const defaultBranches = (() => { try { return deps.defaultBranches() } catch { return [] } })()
   const raw: RawState = { prs, issues, worktrees, deployments,
-    sessions: [...live, ...resumable], drafts, mergedBranches, allPrs }
+    sessions: [...live, ...resumable], drafts, mergedBranches, allPrs, defaultBranches }
   return { items: buildWorkItems(raw), generatedAt: new Date().toISOString() }
 }
 
@@ -49,6 +51,7 @@ export function liveDeps(): Deps {
     sessions: fetchAgents,
     resumable: listResumableSessions,
     drafts: () => config.repos.flatMap(r => r.draftsDir ? readDrafts(r.draftsDir) : []),
+    defaultBranches: () => config.repos.map(r => r.defaultBranch),
   }
 }
 

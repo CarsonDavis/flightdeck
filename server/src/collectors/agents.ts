@@ -5,7 +5,9 @@ import { config } from '../config.js'
 import type { SessionRef } from '../types.js'
 
 export function encodeCwd(dir: string): string {
-  return dir.replace(/\//g, '-')
+  // strip a trailing slash first, else `/x/MMGIS/` -> `-x-MMGIS-` misses the real
+  // `-x-MMGIS` project folder and the worktree shows zero resumable sessions.
+  return dir.replace(/\/+$/, '').replace(/\//g, '-')
 }
 
 export function parseAgents(json: string): SessionRef[] {
@@ -25,20 +27,27 @@ function readHead(file: string, bytes = 65536): string {
   } finally { closeSync(fd) }
 }
 
-function firstUserMessage(file: string): string | undefined {
+export function firstUserMessage(file: string): string | undefined {
   try {
     const head = readHead(file)
     // drop a trailing partial line so JSON.parse doesn't choke on a cut-off record
     const lines = head.split('\n').slice(0, -1)
     for (const line of lines) {
       if (!line.trim()) continue
-      const o = JSON.parse(line)
+      let o: any
+      try { o = JSON.parse(line) } catch { continue }
+      if (o?.type !== 'user') continue
+      // skip Claude's synthetic meta turns (slash-command caveats, compact
+      // summaries) — they'd otherwise become the session label.
+      if (o.isMeta || o.isCompactSummary) continue
       const content = o?.message?.content ?? o?.content
-      if (o?.type === 'user' && typeof content === 'string') return content.slice(0, 80)
-      if (o?.type === 'user' && Array.isArray(content)) {
-        const t = content.find((c: any) => c.type === 'text')?.text
-        if (t) return String(t).slice(0, 80)
-      }
+      const text = typeof content === 'string'
+        ? content
+        : Array.isArray(content) ? content.find((c: any) => c.type === 'text')?.text : undefined
+      if (!text) continue
+      const s = String(text).trim()
+      if (s.startsWith('<command-') || s.startsWith('<local-command')) continue
+      return s.slice(0, 80)
     }
   } catch { /* ignore unreadable transcript */ }
   return undefined

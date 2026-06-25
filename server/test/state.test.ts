@@ -14,6 +14,7 @@ describe('collectState', () => {
       drafts: () => [],
       mergedBranches: async () => [],
       allPrs: async () => [],
+      defaultBranches: () => [],
     })
     expect(snap.items.find(i => i.pr?.number === 1)).toBeTruthy()
     expect(snap.generatedAt).toBeTruthy()

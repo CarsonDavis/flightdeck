@@ -15,7 +15,10 @@ function mapPr(raw: any, repo: string, mine: boolean, reviewReq: boolean): PrInf
     isDraft: !!raw.isDraft, reviewDecision: raw.reviewDecision ?? '',
     checks: rollupToChecks(raw.statusCheckRollup ?? []),
     url: `https://github.com/${repo}/pull/${raw.number}`,
-    mine, reviewRequestedFromMe: reviewReq, state: 'OPEN',
+    mine, reviewRequestedFromMe: reviewReq,
+    // `gh pr status` can surface a just-merged/closed PR for the current branch;
+    // trust its real state instead of assuming OPEN.
+    state: (raw.state ?? 'OPEN') as PrInfo['state'],
     body: raw.body ?? undefined,
   }
 }
@@ -50,7 +53,7 @@ export function parseGhIssues(json: string, repo: string): IssueInfo[] {
 
 export async function fetchPrs(repoDir: string, repo: string): Promise<PrInfo[]> {
   const r = await run('gh', ['pr', 'status', '--json',
-    'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,body'], repoDir)
+    'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,state,body'], repoDir)
   return r.ok ? parseGhStatus(r.stdout, repo) : []
 }
 

@@ -16,4 +16,15 @@ describe('parseDeployments', () => {
   it('handles missing port/db', () => {
     expect(d[2]).toMatchObject({ port: null, db: null, dbExists: false, url: null })
   })
+
+  it('parses a row where a long branch overflows its column (only one space before port)', () => {
+    // real case: list.sh left-pads to fixed width, but a long branch fills the
+    // column leaving a single space — a \s{2,} split would corrupt every field.
+    const overflow = `DIR                        BRANCH                         PORT   DB                     DB?      SERVER
+MMGIS-lean-integration     lean/integration-check 9018   mmgis_lean_integration yes      up`
+    const r = parseDeployments(overflow)
+    expect(r[0]).toMatchObject({ dir: 'MMGIS-lean-integration', branch: 'lean/integration-check',
+      port: 9018, db: 'mmgis_lean_integration', dbExists: true, serverUp: true,
+      url: 'http://localhost:9019' })
+  })
 })

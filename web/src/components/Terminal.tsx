@@ -8,6 +8,16 @@ export interface TermTarget { cwd: string; session: string; label: string }
 export function Terminal({ target, onClose }: { target: TermTarget; onClose: () => void }) {
   const hostRef = useRef<HTMLDivElement>(null)
 
+  // Esc closes the terminal (the top overlay) — capture-phase + stopPropagation
+  // so it doesn't also trigger the Modal's Esc handler underneath.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+
   useEffect(() => {
     const term = new XTerm({
       fontSize: 13, cursorBlink: true,

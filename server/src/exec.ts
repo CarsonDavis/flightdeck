@@ -8,7 +8,7 @@ export async function run(cmd: string, args: string[], cwd?: string): Promise<Ru
   try {
     // timeout so a wedged command can never stall the whole poll/refresh.
     const { stdout } = await pexec(cmd, args, {
-      cwd, maxBuffer: 16 * 1024 * 1024, timeout: 20_000, killSignal: 'SIGKILL',
+      cwd, maxBuffer: 128 * 1024 * 1024, timeout: 20_000, killSignal: 'SIGKILL',
     })
     return { stdout, ok: true }
   } catch (e: any) {

@@ -59,4 +59,5 @@ export interface RawState {
   deployments: DeploymentInfo[]; sessions: SessionRef[]; drafts: DraftInfo[]
   mergedBranches: string[]   // branches merged into a repo's default branch (= done)
   allPrs: PrInfo[]           // PRs in any state, for linking merged/closed work by branch
+  defaultBranches: string[]  // each repo's trunk (development/main) — not feature work
 }
