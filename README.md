@@ -9,8 +9,23 @@ what needs your attention, by **observing reality** (`gh`, `git`, local dev
 servers, `claude agents`) rather than relying on you or your agents to keep a
 status doc current.
 
-> Status: **design phase.** Nothing built yet. Name is a placeholder — rename
-> freely (local-only repo, no remote).
+> Status: **v1 (read-only board) implemented.** Observes GitHub PRs/issues, git
+> worktrees, local MMGIS deployments, and `claude agents` sessions, and renders a
+> glanceable kanban + "needs my attention" lane. The embedded launch/resume
+> terminal is the next milestone. Name is a placeholder — rename freely.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+- Board: http://localhost:4316
+- API: http://localhost:4317/api/state
+
+Prereqs: `gh` authenticated, `claude` on PATH, MMGIS checked out at
+`~/github/MMGIS`. See [`docs/RUNBOOK.md`](docs/RUNBOOK.md) for details and a
+no-browser API smoke test.
 
 ## What it tracks
 
