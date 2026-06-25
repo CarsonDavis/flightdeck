@@ -1,0 +1,46 @@
+import { run } from '../exec.js'
+import type { PrInfo, IssueInfo, ChecksState } from '../types.js'
+
+function rollupToChecks(rollup: any[]): ChecksState {
+  if (!Array.isArray(rollup) || rollup.length === 0) return 'none'
+  const states = rollup.map(c => (c.state ?? c.conclusion ?? '').toUpperCase())
+  if (states.some(s => s === 'FAILURE' || s === 'ERROR' || s === 'TIMED_OUT')) return 'failing'
+  if (states.some(s => s === 'PENDING' || s === 'IN_PROGRESS' || s === 'QUEUED' || s === '')) return 'pending'
+  return 'passing'
+}
+
+function mapPr(raw: any, repo: string, mine: boolean, reviewReq: boolean): PrInfo {
+  return {
+    number: raw.number, title: raw.title, headRefName: raw.headRefName,
+    isDraft: !!raw.isDraft, reviewDecision: raw.reviewDecision ?? '',
+    checks: rollupToChecks(raw.statusCheckRollup ?? []),
+    url: `https://github.com/${repo}/pull/${raw.number}`,
+    mine, reviewRequestedFromMe: reviewReq,
+  }
+}
+
+export function parseGhStatus(json: string, repo: string): PrInfo[] {
+  const o = JSON.parse(json || '{}')
+  const created = (o.createdBy ?? []).map((r: any) => mapPr(r, repo, true, false))
+  const needs = (o.needsReview ?? []).map((r: any) => mapPr(r, repo, false, true))
+  return [...created, ...needs]
+}
+
+export function parseGhIssues(json: string, repo: string): IssueInfo[] {
+  return (JSON.parse(json || '[]') as any[]).map(r => ({
+    number: r.number, title: r.title,
+    url: `https://github.com/${repo}/issues/${r.number}`,
+  }))
+}
+
+export async function fetchPrs(repoDir: string, repo: string): Promise<PrInfo[]> {
+  const r = await run('gh', ['pr', 'status', '--json',
+    'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup'], repoDir)
+  return r.ok ? parseGhStatus(r.stdout, repo) : []
+}
+
+export async function fetchIssues(repoDir: string, repo: string): Promise<IssueInfo[]> {
+  const r = await run('gh', ['issue', 'list', '--assignee', '@me', '--state', 'open',
+    '--limit', '50', '--json', 'number,title,updatedAt'], repoDir)
+  return r.ok ? parseGhIssues(r.stdout, repo) : []
+}
