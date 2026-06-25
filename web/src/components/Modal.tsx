@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import type { WorkItem } from '../types'
 import { Badge } from './Badge'
 
@@ -31,8 +33,10 @@ export function Modal({ item, onClose }: { item: WorkItem; onClose: () => void }
           {item.worktree && <span className="muted">{item.worktree.dir}</span>}
         </div>
 
-        <div className="modal-body">
-          {item.body ? <pre>{item.body}</pre> : <p className="muted">No description.</p>}
+        <div className="modal-body markdown">
+          {item.body
+            ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{item.body}</ReactMarkdown>
+            : <p className="muted">No description.</p>}
         </div>
 
         {(running.length > 0 || resumable.length > 0) && (
