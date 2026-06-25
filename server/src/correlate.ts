@@ -103,7 +103,10 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
   const items = [...byBranch.values()]
   for (const w of items) {
     const draftStage = (w as any)._draftStage as Stage | undefined
-    const isMerged = !!w.worktree && merged.has(w.worktree.branch)
+    // Merged if GitHub says the PR merged (authoritative — catches squash/rebase
+    // merges that local `git branch --merged` can't detect) OR the branch is an
+    // ancestor of the default branch locally (catches merges with no PR).
+    const isMerged = w.pr?.state === 'MERGED' || (!!w.worktree && merged.has(w.worktree.branch))
     w.badges = deriveBadges(w, draftStage, isMerged)
     w.stage = furthest(w.badges.length ? w.badges : [draftStage ?? 'drafting'])
     w.attention = deriveAttention(w.pr)

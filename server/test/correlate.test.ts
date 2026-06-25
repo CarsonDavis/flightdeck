@@ -89,4 +89,19 @@ describe('buildWorkItems — merged / stale worktrees', () => {
     expect(it0.badges).toContain('merged')
     expect(it0.pr?.number).toBe(129)               // merged PR is linkable
   })
+
+  it('treats a squash-merged PR as merged even when local git does not (empty mergedBranches)', () => {
+    const items = buildWorkItems({
+      prs: [], issues: [], deployments: [], sessions: [], drafts: [],
+      worktrees: [{ dir: '/Users/cdavis/github/MMGIS-issue-skill', branch: 'feature/issue-skill' }],
+      mergedBranches: [],   // squash merge: branch tip is NOT an ancestor of development
+      allPrs: [{ number: 117, title: 'Issue skill', headRefName: 'feature/issue-skill',
+        isDraft: false, reviewDecision: '', checks: 'none',
+        url: 'https://github.com/x/y/pull/117', mine: false, reviewRequestedFromMe: false,
+        state: 'MERGED' }],
+    })
+    const it0 = items.find(i => i.worktree?.branch === 'feature/issue-skill')!
+    expect(it0.stage).toBe('merged')
+    expect(it0.badges).not.toContain('in_progress')
+  })
 })
