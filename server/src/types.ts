@@ -48,6 +48,7 @@ export interface WorkItem {
   stage: Stage               // furthest reached
   badges: Stage[]            // concurrent states
   attention: AttentionFlag[]
+  isMine: boolean            // my work (worktree / my PR / my issue / draft) vs a review-only PR
   issue?: IssueInfo
   pr?: PrInfo
   worktree?: WorktreeInfo

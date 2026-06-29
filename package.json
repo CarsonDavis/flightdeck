@@ -6,6 +6,7 @@
     "dev": "concurrently -n server,web -c blue,green \"npm:dev -w server\" \"npm:dev -w web\"",
     "test": "npm test -w server && npm test -w web",
     "smoke": "node scripts/smoke.mjs",
+    "dev:keep": "bash scripts/supervise.sh",
     "build": "npm run build -w web && npm run build -w server",
     "postinstall": "node -e \"const{chmodSync,existsSync}=require('fs');for(const a of['darwin-arm64','darwin-x64']){const p='node_modules/node-pty/prebuilds/'+a+'/spawn-helper';if(existsSync(p))try{chmodSync(p,0o755)}catch(e){}}\""
   },

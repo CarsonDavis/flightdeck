@@ -39,6 +39,7 @@ export interface WorkItem {
   stage: Stage
   badges: Stage[]
   attention: AttentionFlag[]
+  isMine: boolean
   issue?: IssueInfo
   pr?: PrInfo
   worktree?: WorktreeInfo

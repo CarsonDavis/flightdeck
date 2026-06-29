@@ -133,6 +133,30 @@ describe('buildWorkItems — feature/NNN- branch convention join', () => {
   })
 })
 
+describe('buildWorkItems — isMine (my work vs review request)', () => {
+  const base = { prs: [], issues: [], deployments: [], sessions: [], drafts: [],
+    mergedBranches: [], allPrs: [], defaultBranches: [], branchIssues: {}, worktrees: [] }
+  const pr = (over: any) => ({ number: 1, title: 't', headRefName: 'b', isDraft: false,
+    reviewDecision: '' as const, checks: 'none' as const, url: 'u', state: 'OPEN' as const,
+    linkedIssues: [], mine: false, reviewRequestedFromMe: false, ...over })
+  it('a PR I created is mine', () => {
+    const items = buildWorkItems({ ...base, prs: [pr({ headRefName: 'mine', mine: true })] })
+    expect(items.find(i => i.pr?.headRefName === 'mine')!.isMine).toBe(true)
+  })
+  it('a PR where I am only a requested reviewer is NOT mine', () => {
+    const items = buildWorkItems({ ...base,
+      prs: [pr({ headRefName: 'theirs', mine: false, reviewRequestedFromMe: true })] })
+    const it0 = items.find(i => i.pr?.headRefName === 'theirs')!
+    expect(it0.isMine).toBe(false)
+    expect(it0.attention).toContain('review_requested_from_me')   // still surfaces (in the lane)
+  })
+  it('a worktree (no PR) is mine', () => {
+    const items = buildWorkItems({ ...base,
+      worktrees: [{ dir: '/x', branch: 'feat/y' }] })
+    expect(items.find(i => i.worktree?.branch === 'feat/y')!.isMine).toBe(true)
+  })
+})
+
 describe('buildWorkItems — merged / stale worktrees', () => {
   it('marks a merged branch as merged (not in_progress) and treats a down deployment as not deployed', () => {
     const items = buildWorkItems({

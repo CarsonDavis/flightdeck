@@ -29,6 +29,8 @@ export function App() {
   const doneCount = all.filter(i => i.stage === 'merged').length
   // "Active" = things I'm working on or reviewing; hide finished (merged) work.
   const items = filter === 'active' ? all.filter(i => i.stage !== 'merged') : all
+  // board columns show only MY work; review-requested PRs surface in the lane only
+  const boardItems = items.filter(i => i.isMine)
   const needs = items.filter(i => i.attention.length > 0).length
   // resolve against the freshest data each poll; modal closes if the item disappears
   const selected: WorkItem | undefined = selectedId ? all.find(i => i.id === selectedId) : undefined
@@ -42,16 +44,16 @@ export function App() {
           <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All</button>
         </div>
         <div className="counts">
-          <span>{items.length} shown</span>
+          <span>{boardItems.length} shown</span>
           <span className="needs">{needs} need me</span>
           {doneCount > 0 && <span className="done">{doneCount} done</span>}
           <span className="ts">updated {new Date(snap.generatedAt).toLocaleTimeString()}</span>
         </div>
       </header>
       <AttentionLane items={items} onOpen={open} onOpenTerminal={setTerminal} />
-      {/* items in the attention lane are promoted out of their column to avoid
-          rendering the same card twice on screen */}
-      <Board items={items.filter(i => i.attention.length === 0)} onOpen={open} onOpenTerminal={setTerminal} />
+      {/* the attention lane is a highlight/summary — items still render in their
+          normal stage column too (intentional duplicate, by request) */}
+      <Board items={boardItems} onOpen={open} onOpenTerminal={setTerminal} />
       {selected && <Modal item={selected} onClose={closeModal} onOpenTerminal={setTerminal} />}
       {terminal && <Terminal target={terminal} onClose={() => setTerminal(null)} />}
     </div>

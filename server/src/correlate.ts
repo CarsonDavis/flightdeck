@@ -49,7 +49,7 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
   const issueByNum = new Map(raw.issues.map(i => [i.number, i]))
   const ensure = (key: string): WorkItem => {
     let w = byBranch.get(key)
-    if (!w) { w = { id: key, title: key, stage: 'drafting', badges: [], attention: [], sessions: [] }; byBranch.set(key, w) }
+    if (!w) { w = { id: key, title: key, stage: 'drafting', badges: [], attention: [], isMine: false, sessions: [] }; byBranch.set(key, w) }
     return w
   }
 
@@ -149,6 +149,10 @@ export function buildWorkItems(raw: RawState): WorkItem[] {
     w.badges = deriveBadges(w, draftStage, isMerged, isDefault)
     w.stage = furthest(w.badges.length ? w.badges : [draftStage ?? 'drafting'])
     w.attention = deriveAttention(w.pr)
+    // "My work" = I have a worktree, my own PR, an assigned issue, or a draft.
+    // A PR where I'm only a requested reviewer is NOT mine — it belongs in the
+    // attention lane (review requested), never in the board's work columns.
+    w.isMine = !!w.worktree || !!w.pr?.mine || !!w.issue || draftStage !== undefined
     w.body = w.issue?.body ?? w.pr?.body ?? (w as any)._draftBody
     delete (w as any)._draftStage
     delete (w as any)._draftBody

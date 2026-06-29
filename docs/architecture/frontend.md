@@ -36,16 +36,16 @@ So an open modal updates live with new data, and **closes automatically if the i
 
 **Layout:** header (title, Active/All toggle, counts), then `AttentionLane`, then `Board`, then the optional `Modal` and `Terminal` overlays.
 
-## The attention lane / board split
+## The attention lane / board
 
-The lane and the board partition the items so no card renders twice:
+The lane is a **highlight/summary**, not a separate bucket — both get the full item list:
 
 ```tsx
 <AttentionLane items={items} … />
-<Board items={items.filter(i => i.attention.length === 0)} … />
+<Board items={items} … />
 ```
 
-Items **with** attention flags are **promoted out of their stage column** into the lane; the board only receives items with no attention flags. This guarantees a single on-screen card per item (commented inline in `App.tsx`).
+An item with attention flags therefore renders **twice on purpose** (by request): once in the "Needs my attention" lane and once in its normal stage column. No React key collision — the two cards are in separate subtrees, so `key={i.id}` is unique among each parent's children. (Earlier this filtered attention items out of the board; that was reversed deliberately.)
 
 ### AttentionLane (`AttentionLane.tsx`)
 
