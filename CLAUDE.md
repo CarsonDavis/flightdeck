@@ -53,10 +53,12 @@ and `docs/research-*.md` are historical/decision records — don't retrofit them
   headless browser and fails on any console error, page error, failed request,
   or empty render. Report its actual output. If it can't connect, the board is
   down — restart it (see below) and re-run; don't report success.
-- **Keeping the board up:** `npm run dev` launched from an automated/background
-  context gets reaped (Vite dies with exit 143, leaving "server up, board
-  down"). Launch detached and verify: `nohup npm run dev >/tmp/flightdeck-dev.log
-  2>&1 </dev/null & disown`, then `npm run smoke`. (macOS has no `setsid`.)
+- **Keeping the board up:** Vite dies on its own (exit 143) while the API
+  survives, leaving "server up, board down". Run the supervisor — it health-checks
+  each service and restarts whichever is down: `nohup npm run dev:keep
+  >/tmp/flightdeck-supervise.log 2>&1 </dev/null & disown`. Then `npm run smoke` to
+  confirm the board actually renders. (macOS has no `setsid`; use `nohup … &
+  disown`.)
 - Attribute work by **what it observably is** (files touched, real PR/server
   state), never by assumption (launch dir, mere existence). This principle has
   caught most of our bugs — uphold it.
